@@ -59,3 +59,47 @@ coming. But the Sca
 ```
 
 Most words are real, and the quotes, names and line lengths look like the book, but the sentences don't make sense.
+
+## Post-norm against pre-norm
+
+[Issue #68](https://github.com/Faltiy/LLM/issues/68) tests the video's claim that post-norm trains better for small models. The two orders are `x = ln(x + f(x))` (post-norm) and `x = x + f(ln(x))` (pre-norm); [notes/transformer.md](transformer.md#layernorm-the-norm-and-where-it-goes) explains them. The runs use the settings of run A, with `pre_norm` as the only difference. Both orders have 7,173,960 parameters, and with the same seed they start from the same weights.
+
+**1,000 steps, three seeds**
+
+| Seed | Post-norm train | Pre-norm train | Post-norm val | Pre-norm val |
+| --- | --- | --- | --- | --- |
+| 1337 | 1.152 | 1.043 | 1.350 | 1.331 |
+| 1338 | 1.157 | 1.036 | 1.356 | 1.326 |
+| 1339 | 1.155 | 1.034 | 1.357 | 1.329 |
+| Average | 1.155 | 1.038 | 1.354 | 1.328 |
+
+**2,000 steps, seed 1337**
+
+![Training and validation loss over 2,000 steps. Pre-norm's training loss is lower from about step 300. Its validation loss is lower until about step 1,200 and rises after that, while post-norm's stays level.](images/post-norm-pre-norm.svg)
+
+| Step | Post-norm train | Pre-norm train | Post-norm val | Pre-norm val |
+| --- | --- | --- | --- | --- |
+| 0 | 4.338 | 4.362 | 4.340 | 4.365 |
+| 100 | 2.229 | 2.316 | 2.239 | 2.319 |
+| 200 | 1.800 | 1.831 | 1.835 | 1.873 |
+| 300 | 1.598 | 1.561 | 1.665 | 1.652 |
+| 500 | 1.384 | 1.320 | 1.498 | 1.460 |
+| 800 | 1.227 | 1.133 | 1.393 | 1.364 |
+| 1,000 | 1.153 | 1.042 | 1.351 | 1.323 |
+| 1,200 | 1.096 | 0.966 | 1.330 | 1.320 |
+| 1,500 | 1.019 | 0.858 | 1.319 | 1.333 |
+| 1,800 | 0.952 | 0.756 | 1.331 | 1.371 |
+| 2,000 | 0.905 | 0.680 | 1.341 | 1.426 |
+
+| | Post-norm | Pre-norm |
+| --- | --- | --- |
+| Lowest val loss | 1.319 at 1,500 | 1.320 at 1,200 |
+| Time | 266 s | 274 s |
+
+**Which won:** pre-norm learned faster, but neither reached a better validation loss, so the video's claim that post-norm trains better didn't hold here.
+
+- **Pre-norm was ahead at 1,000 steps for all three seeds**, by 0.020 to 0.030 on the validation set. Post-norm was ahead only at the start, up to about step 100 to 200.
+- **The lead didn't last.** In the longer run both orders got down to about 1.32, the same limit the runs above ran into.
+- **Pre-norm also overfitted sooner.** Its validation loss rose from 1.320 to 1.426 by step 2,000, while post-norm's only went from 1.319 to 1.341. With pre-norm it matters more to stop at the right step, or to have more text.
+
+The longer comparison is one seed, and this is one model size on one small book. It doesn't say which order is better on OpenWebText or with more layers. The notebook keeps post-norm, as in the video.

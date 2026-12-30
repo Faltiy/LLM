@@ -152,7 +152,7 @@ flowchart LR
 
 Post-norm tends to be harder to train. [A 2020 paper](https://arxiv.org/abs/2002.04745) traced this to large gradients near the output at the start of training, which is why post-norm models need a warm-up: a learning rate that starts small and rises. Pre-norm models could do without it. Pre-norm also needs one extra LayerNorm after the last layer, because nothing else normalises the final sum.
 
-The video says post-norm does better for small models like ours. [Issue #68](https://github.com/Faltiy/LLM/issues/68) will test that.
+The video says post-norm does better for small models like ours. [Our test](runs.md#post-norm-against-pre-norm) didn't show that: pre-norm learned faster, both reached about the same lowest validation loss, and pre-norm then overfitted sooner.
 
 ## Further reading
 
