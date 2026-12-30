@@ -53,15 +53,27 @@ Your copy of the notebook keeps its outputs; only the committed version loses th
 
 The training and chat steps go here as they are built.
 
+### Tests
+
+With the environment active, run this from the repo folder:
+
+```bat
+python -m pytest
+```
+
+The tests cover the tokenizer and `get_batch`. They run on the CPU in a few seconds.
+
 ## Planned files
 
 | File | What it is for |
 | --- | --- |
 | `wizard_of_oz.txt` | The first training text |
+| `data.py` | The tokenizer and `get_batch`, shared by the notebooks |
 | `torch-examples.ipynb` | PyTorch warm-up |
 | `bigram.ipynb` | Tokenizer and bigram model |
 | `gpt-v1.ipynb` | The GPT model |
 | `data-extract.py` | Turns the OpenWebText archives into training and validation text |
 | `training.py` | Trains the GPT from the command line |
 | `chatbot.py` | Prompt and completion loop |
+| `tests/` | The tests, run with pytest |
 | `notes/` | [Write-ups](notes/README.md) of the ideas behind the code |
