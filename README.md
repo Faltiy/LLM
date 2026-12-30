@@ -37,7 +37,11 @@ python -m ipykernel install --user --name=cuda --display-name "cuda-gpt"
 
 Then open a notebook with `jupyter notebook bigram.ipynb`, or in VS Code, and pick `cuda-gpt` as the kernel. The first cell of `bigram.ipynb` should return `True`. If you move the repo folder, run the command again: the kernel stores the full path to the environment.
 
-The data, training and chat steps go here as they are built.
+### Data
+
+`wizard_of_oz.txt` is in the repo, so there is nothing to download. It is [eBook 55 from Project Gutenberg](https://www.gutenberg.org/ebooks/55) (public domain) without the Gutenberg header and licence. It is UTF-8 with curly quotes, so open it with `encoding="utf-8"`.
+
+The training and chat steps go here as they are built.
 
 ## Planned files
 
