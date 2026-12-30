@@ -63,6 +63,8 @@ python -m pytest
 
 The tests cover the tokenizer and `get_batch`. They run on the CPU in a few seconds.
 
+GitHub Actions runs them too, on every push and pull request ([`tests.yml`](.github/workflows/tests.yml)). Its machines have no GPU, so new tests must pick the device with `torch.cuda.is_available()` and keep models tiny.
+
 ## Planned files
 
 | File | What it is for |
