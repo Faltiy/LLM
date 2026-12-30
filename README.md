@@ -6,7 +6,30 @@ The work is split into [issues](https://github.com/Faltiy/LLM/issues), grouped b
 
 ## Run it
 
-Nothing to run yet. The setup, data, training and chat steps go here as they are built.
+### Setup
+
+Tested on Windows 11 with Python 3.14, PyTorch 2.16.0 (CUDA 13.2 build) and an NVIDIA RTX 3060. Run these in Command Prompt (`cmd`) from the repo folder:
+
+```bat
+py -3.14 -m venv cuda
+cuda\Scripts\activate.bat
+python -m pip install torch --index-url https://download.pytorch.org/whl/cu132
+python -m pip install -r requirements.txt
+```
+
+In PowerShell, activate with `.\cuda\Scripts\Activate.ps1` instead. Windows blocks that script by default ("running scripts is disabled on this system"); if you see that error, use Command Prompt. The prompt starts with `(cuda)` once the environment is active.
+
+Install `torch` first, from the CUDA index: on Windows, `pip install torch` without it gets the CPU-only build. For another system or CUDA version, take the command from [pytorch.org/get-started](https://pytorch.org/get-started/locally/).
+
+Check that PyTorch sees the GPU:
+
+```bat
+python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+
+It should print `True` and the name of your GPU.
+
+The data, training and chat steps go here as they are built.
 
 ## Planned files
 
