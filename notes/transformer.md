@@ -1,6 +1,6 @@
 # The original transformer
 
-The transformer comes from the 2017 paper [Attention Is All You Need](https://arxiv.org/abs/1706.03762). It was built to translate, so it has two halves: an **encoder** that reads the source sentence and a **decoder** that writes the translation one token at a time. A GPT keeps only the decoder half, so this note covers the full design first. [Issue #38](https://github.com/Faltiy/LLM/issues/38) covers what gets cut.
+The transformer comes from the 2017 paper [Attention Is All You Need](https://arxiv.org/abs/1706.03762). It was built to translate, so it has two halves: an **encoder** that reads the source sentence and a **decoder** that writes the translation one token at a time. A GPT keeps only the decoder half, so this note covers the full design first. [The GPT note](gpt.md) covers what gets cut.
 
 ## The whole picture
 
