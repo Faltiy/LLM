@@ -29,6 +29,14 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available(), tor
 
 It should print `True` and the name of your GPU.
 
+Register the environment as a Jupyter kernel, so notebooks run in it and not in your global Python:
+
+```bat
+python -m ipykernel install --user --name=cuda --display-name "cuda-gpt"
+```
+
+Then open a notebook with `jupyter notebook bigram.ipynb`, or in VS Code, and pick `cuda-gpt` as the kernel. The first cell of `bigram.ipynb` should return `True`. If you move the repo folder, run the command again: the kernel stores the full path to the environment.
+
 The data, training and chat steps go here as they are built.
 
 ## Planned files
