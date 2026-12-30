@@ -1,0 +1,21 @@
+# Virtual environments (the course calls its one "cuda")
+cuda/
+venv/
+.venv/
+
+# Python and Jupyter
+__pycache__/
+.ipynb_checkpoints/
+
+# OpenWebText and the files made from it
+openwebtext/
+*.xz
+*.tar
+output_train.txt
+output_val.txt
+train_split.txt
+val_split.txt
+
+# Saved models
+*.pkl
+*.pt
