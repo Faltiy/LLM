@@ -4,3 +4,4 @@ matplotlib
 ipykernel
 jupyter
 tqdm
+nbstripout

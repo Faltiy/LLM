@@ -37,6 +37,16 @@ python -m ipykernel install --user --name=cuda --display-name "cuda-gpt"
 
 Then open a notebook with `jupyter notebook bigram.ipynb`, or in VS Code, and pick `cuda-gpt` as the kernel. The first cell of `bigram.ipynb` should return `True`. If you move the repo folder, run the command again: the kernel stores the full path to the environment.
 
+Run these once after cloning, so notebook outputs are removed when you commit:
+
+```bat
+nbstripout --install
+git config filter.nbstripout.clean "\"%CD:\=/%/cuda/Scripts/python.exe\" -m nbstripout --keep-id"
+git config filter.nbstripout.extrakeys "metadata.language_info.codemirror_mode metadata.language_info.file_extension metadata.language_info.mimetype metadata.language_info.nbconvert_exporter metadata.language_info.pygments_lexer metadata.language_info.version"
+```
+
+Your copy of the notebook keeps its outputs; only the committed version loses them. The second command (for Command Prompt) keeps the cell ids. Without it, `nbstripout` renumbers them, and adding one cell changes the id of every cell after it. The third command drops the Python version and other details that Jupyter adds on every run. These settings live in `.git`, so every new clone needs them, and they store the path to the environment, so run them again if you move the repo folder.
+
 ### Data
 
 `wizard_of_oz.txt` is in the repo, so there is nothing to download. It is [eBook 55 from Project Gutenberg](https://www.gutenberg.org/ebooks/55) (public domain) without the Gutenberg header and licence. It is UTF-8 with curly quotes, so open it with `encoding="utf-8"`.
