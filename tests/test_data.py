@@ -1,9 +1,10 @@
+import random
 from pathlib import Path
 
 import pytest
 import torch
 
-from data import get_batch, load_vocab, make_tokenizer, split_data
+from data import get_batch, get_random_chunk, load_vocab, make_tokenizer, split_data
 
 BOOK = Path(__file__).parent.parent / 'wizard_of_oz.txt'
 
@@ -129,3 +130,73 @@ def test_load_vocab_keeps_the_newline(tmp_path):
     path.write_bytes(''.join(c + '\n' for c in chars).encode('utf-8'))
     assert load_vocab(path) == chars
 
+
+SAMPLE = 'café ☃ naïve\n'  # most characters take two or three bytes in UTF-8
+
+
+@pytest.fixture
+def big_file(tmp_path):
+    """About 200 KB of SAMPLE, with Windows line endings."""
+    path = tmp_path / 'output_train.txt'
+    path.write_bytes((SAMPLE.replace('\n', '\r\n') * 12000).encode('utf-8'))
+    return path
+
+
+def test_random_chunk_has_at_most_block_size_times_batch_size_characters(big_file):
+    encode, _ = make_tokenizer(sorted(set(SAMPLE)))
+    chunk = get_random_chunk(big_file, block_size=8, batch_size=4, encode=encode)
+    assert chunk.dtype == torch.int64
+    # 31 bytes; characters of two or three bytes make it fewer characters, never more
+    assert 10 <= len(chunk) <= 31
+
+
+def test_random_chunks_decode_and_drop_carriage_returns(big_file):
+    # Random offsets land inside multi-byte characters; those bytes are dropped, not an error
+    encode, decode = make_tokenizer(sorted(set(SAMPLE)))
+    rng = random.Random(1337)
+    for _ in range(200):
+        text = decode(get_random_chunk(big_file, block_size=16, batch_size=8, encode=encode, rng=rng))
+        assert '\r' not in text
+        assert text in SAMPLE * 20  # a piece of the real text, nothing invented
+
+
+def test_random_chunks_come_from_all_over_the_file(tmp_path):
+    path = tmp_path / 'digits.txt'
+    raw = ''.join(f'{i:06d}' for i in range(20000)).encode('ascii')  # 120,000 bytes
+    path.write_bytes(raw)
+    encode, decode = make_tokenizer([str(d) for d in range(10)])
+
+    # Draw the start positions from a copy of the same generator, so we know where each chunk began
+    starts_rng = random.Random(7)
+    starts = []
+    rng = random.Random(7)
+    for _ in range(300):
+        text = decode(get_random_chunk(path, block_size=4, batch_size=4, encode=encode, rng=rng))
+        start = starts_rng.randint(0, len(raw) - 15)
+        starts.append(start)
+        assert text.encode('ascii') == raw[start:start + 15]  # the bytes at that place
+    assert min(starts) < 12000 and max(starts) > 108000
+
+
+def test_random_chunk_rejects_a_file_shorter_than_a_chunk(tmp_path):
+    path = tmp_path / 'short.txt'
+    path.write_bytes(b'abc')
+    encode, _ = make_tokenizer(['a', 'b', 'c'])
+    with pytest.raises(ValueError, match='fewer than'):
+        get_random_chunk(path, block_size=4, batch_size=4, encode=encode)
+
+
+def test_random_chunks_repeat_with_the_same_seed(big_file):
+    encode, _ = make_tokenizer(sorted(set(SAMPLE)))
+    first, second = (
+        get_random_chunk(big_file, 16, 8, encode, rng=random.Random(3)) for _ in range(2)
+    )
+    assert torch.equal(first, second)
+
+
+def test_batches_from_a_random_chunk(big_file):
+    encode, _ = make_tokenizer(sorted(set(SAMPLE)))
+    chunk = get_random_chunk(big_file, block_size=8, batch_size=32, encode=encode)
+    x, y = get_batch(chunk, block_size=8, batch_size=32)
+    assert x.shape == y.shape == (32, 8)
+    assert torch.equal(x[:, 1:], y[:, :-1])

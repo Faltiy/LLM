@@ -1,6 +1,8 @@
-"""The character-level tokenizer and the batch sampler, shared by the notebooks and scripts."""
+"""The character-level tokenizer and the batch samplers, shared by the notebooks and scripts."""
 
+import mmap
 import os
+import random
 from collections.abc import Callable, Iterable
 from typing import Literal
 
@@ -46,6 +48,31 @@ def load_vocab(path: str | os.PathLike[str]) -> list[str]:
     """
     with open(path, encoding='utf-8', newline='') as f:
         return sorted(set(f.read()))
+
+
+def get_random_chunk(
+    path: str | os.PathLike[str],
+    block_size: int,
+    batch_size: int,
+    encode: Callable[[str], list[int]],
+    rng: random.Random | None = None,
+) -> torch.Tensor:
+    """Read block_size * batch_size - 1 bytes from a random place in a big text file; return them encoded.
+
+    mmap lets the operating system read just those bytes, so the file is never loaded whole.
+    A random byte can land inside a character that takes several bytes, so bytes that don't
+    decode are dropped, and the chunk can come out a few characters short. rng is an optional
+    source of random numbers; without one, Python's random module picks the start.
+    """
+    chunk_bytes = block_size * batch_size - 1
+    with open(path, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+        if len(mm) < chunk_bytes:
+            raise ValueError(f'{path} has {len(mm)} bytes, fewer than the {chunk_bytes} a chunk needs')
+        start = (rng or random).randint(0, len(mm) - chunk_bytes)
+        mm.seek(start)
+        block = mm.read(chunk_bytes)
+    text = block.decode('utf-8', errors='ignore').replace('\r', '')
+    return torch.tensor(encode(text), dtype=torch.long)
 
 
 def split_data(data: torch.Tensor, train_share: float = 0.8) -> dict[str, torch.Tensor]:

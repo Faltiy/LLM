@@ -101,7 +101,7 @@ The first line uses 1% of the `.xz` files, which is quick and enough to try ever
 
 The list of `.xz` files is shuffled with a fixed seed before the split, so each run puts the same files in the same split. Four worker processes read the files (`--workers` changes that), and only the main process writes, so two pages are never mixed together. The course reads each `.xz` file as plain text, which also copies the archive's headers (file names and runs of null bytes) into the output: in `urlsf_subset00-100_data.xz`, 285,673 of the 2,580,480 bytes are null. `data_extract.py` takes the pages out of the archive instead. `python data_extract.py --help` lists the other options.
 
-[openwebtext.ipynb](openwebtext.ipynb) checks the result: the sizes of the two files and the vocabulary.
+[openwebtext.ipynb](openwebtext.ipynb) checks the result: the sizes of the two files, the vocabulary, and batches read from disk.
 
 [Where pre-training data comes from](notes/pretraining-data.md) compares OpenWebText with what other models train on.
 
@@ -123,7 +123,7 @@ With the environment active, run this from the repo folder:
 python -m pytest
 ```
 
-The tests cover the tokenizer, the batches, `data_extract.py` (on a few tiny made-up archives), the model, the loss estimate, saving checkpoints, the charts and the command-line options. They run on the CPU in a few seconds.
+The tests cover the tokenizer, the batches (from memory and from a file on disk), `data_extract.py` (on a few tiny made-up archives), the model, the loss estimate, saving checkpoints, the charts and the command-line options. They run on the CPU in a few seconds.
 
 These check the style, the types and the notebooks:
 
@@ -139,7 +139,7 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | File | What it is for | Status |
 | --- | --- | --- |
 | `wizard_of_oz.txt` | The first training text | Done |
-| `data.py` | The tokenizer, the training and validation split, `get_batch`, and reading `vocab.txt` | Done |
+| `data.py` | The tokenizer, the training and validation split, `get_batch`, and reading `vocab.txt` and chunks of the big OpenWebText files | Done |
 | `model.py` | The GPT and its settings (`GPTConfig`) | Done |
 | `checkpoints.py` | Saves a checkpoint without ever leaving a half-written file | Done |
 | `evaluate.py` | The loss estimate and its history, shared by the notebooks | Done |
@@ -149,7 +149,7 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | `gpt-v1.ipynb` | Checks and trains the GPT | Done |
 | `arg_parsing.py` | Example of reading options from the command line | Done |
 | `data_extract.py` | Turns the OpenWebText archives into training and validation text | Done |
-| `openwebtext.ipynb` | Checks the OpenWebText files and the vocabulary | Done |
+| `openwebtext.ipynb` | Checks the OpenWebText files, the vocabulary and the batches read from disk | Done |
 | `training.py` | Trains the GPT from the command line | Planned |
 | `chatbot.py` | Prompt and completion loop | Planned |
 | `tests/` | The tests, run with pytest | Done |
