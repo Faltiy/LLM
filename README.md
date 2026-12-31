@@ -133,7 +133,27 @@ python training.py -batch_size 32
 
 The validation loss is measured on the same batches at every report and in every run with the same `--seed`, so two reports differ only because of training. With OpenWebText's 32,171 characters the model has 31,858,091 parameters, and `model-owt.pt` is about 383 MB, most of it the optimizer's state.
 
-The chat steps go here as they are built.
+### Chatting with the model
+
+`chatbot.py` loads `model-owt.pt` and finishes whatever you type:
+
+```bat
+python chatbot.py -batch_size 32
+```
+
+At `Prompt:`, type some text and press Enter. The model adds 150 characters (`--max-new-tokens`) and prints the prompt with them. Prompts longer than `block_size` work: the model only looks at the last 64 characters, but the whole prompt is kept. Stop with Ctrl+C, or Ctrl+Z then Enter.
+
+Two flags change how it picks each character, as in "Temperature and top-k" in `gpt-v1.ipynb`:
+
+```bat
+python chatbot.py -batch_size 32 -temperature 0.8 -top_k 10
+```
+
+`-temperature` is a number above 0 (1.0 if you leave it out); lower picks likely characters more often. `-top_k` only lets the model pick from its k likeliest characters (all of them if you leave it out). `-batch_size` does nothing here, because the model answers one prompt at a time; it is accepted so that the course's command works. `--model` loads another file and `--seed` repeats the same answers.
+
+The settings and the vocabulary come from the saved file, not from copies in the script, so they can't get out of step with the weights. The script turns dropout off (`model.eval()`) before generating.
+
+After a 300-step run of `training.py`, expect made-up words with some real ones, like `the int tha she`; it takes much longer training to write sentences.
 
 ### Tests
 
@@ -172,6 +192,6 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | `openwebtext.ipynb` | Checks the OpenWebText files, the vocabulary and the batches read from disk | Done |
 | `training.py` | Trains the GPT on OpenWebText from the command line | Done |
 | `corpus_check.py` | Looks for problems in the OpenWebText files | Done |
-| `chatbot.py` | Prompt and completion loop | Planned |
+| `chatbot.py` | Type a prompt and the trained model finishes it | Done |
 | `tests/` | The tests, run with pytest | Done |
 | `notes/` | [Write-ups](notes/README.md) of the ideas behind the code | Done |
