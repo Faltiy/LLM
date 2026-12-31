@@ -51,7 +51,13 @@ Your copy of the notebook keeps its outputs; only the committed version loses th
 
 `wizard_of_oz.txt` is in the repo, so there is nothing to download. It is [eBook 55 from Project Gutenberg](https://www.gutenberg.org/ebooks/55) (public domain) without the Gutenberg header and licence. It is UTF-8 with curly quotes, so open it with `encoding="utf-8"`.
 
-The training and chat steps go here as they are built.
+### Saved model
+
+Running `gpt-v1.ipynb` trains the GPT and saves it to `model-01.pt` in the repo folder (about 29 MB with the notebook's settings). Git ignores the file, and each run overwrites it.
+
+The file holds the weights (`state_dict`), the model's settings and the vocabulary, written with `torch.save`. The course pickles the whole model object instead. That only loads where the same classes are defined and can break when they change, so moving the classes to another file would make old models unreadable. Weights and settings don't have that problem, and `torch.load(..., weights_only=True)` can open them without running any code from the file.
+
+The other training steps and the chat steps go here as they are built.
 
 ### Tests
 
