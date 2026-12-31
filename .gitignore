@@ -6,6 +6,10 @@ venv/
 # Python and Jupyter
 __pycache__/
 .ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
 
 # OpenWebText and the files made from it
 openwebtext/
@@ -19,3 +23,9 @@ val_split.txt
 # Saved models
 *.pkl
 *.pt
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

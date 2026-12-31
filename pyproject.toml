@@ -1,0 +1,22 @@
+# Settings for the tools. This repo is not a package: run the files from the repo folder.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# zip(strict=) only matters where the lengths can differ
+ignore = ["B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"*.ipynb" = ["E501"]  # long comments wrap in Jupyter
+
+[tool.mypy]
+python_version = "3.14"
+files = ["arg_parsing.py", "data.py", "evaluate.py", "model.py", "plots.py"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
