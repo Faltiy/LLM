@@ -17,6 +17,6 @@ ignore = ["B905"]
 
 [tool.mypy]
 python_version = "3.14"
-files = ["arg_parsing.py", "checkpoints.py", "data.py", "evaluate.py", "model.py", "plots.py"]
+files = ["arg_parsing.py", "checkpoints.py", "data.py", "data_extract.py", "evaluate.py", "model.py", "plots.py"]
 disallow_untyped_defs = true
 warn_unused_ignores = true

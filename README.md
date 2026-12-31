@@ -84,6 +84,25 @@ tar -xf openwebtext\openwebtext.tar.xz -C openwebtext
 
 This puts 20,610 smaller `.xz` files in `openwebtext\openwebtext\`, 12.9 GB in all; it took about a minute here. Each of them is itself a compressed archive of web pages, one `.txt` file per page.
 
+Next, turn them into one training file, one validation file and the vocabulary:
+
+```bat
+python data_extract.py --sample-rate 0.01
+python data_extract.py
+```
+
+The first line uses 1% of the `.xz` files, which is quick and enough to try everything out: it took 20 seconds here. The second uses all of them. It took 13 minutes here and wrote 35.8 GB of training text and 4.0 GB of validation text, all 8,013,769 pages, with 32,171 different characters. Either way the script writes three files to the repo folder, all ignored by git:
+
+| File | What it holds |
+| --- | --- |
+| `output_train.txt` | The text of 90% of the `.xz` files |
+| `output_val.txt` | The text of the other 10% |
+| `vocab.txt` | Every character in the two files, one per line |
+
+The list of `.xz` files is shuffled with a fixed seed before the split, so each run puts the same files in the same split. Four worker processes read the files (`--workers` changes that), and only the main process writes, so two pages are never mixed together. The course reads each `.xz` file as plain text, which also copies the archive's headers (file names and runs of null bytes) into the output: in `urlsf_subset00-100_data.xz`, 285,673 of the 2,580,480 bytes are null. `data_extract.py` takes the pages out of the archive instead. `python data_extract.py --help` lists the other options.
+
+[openwebtext.ipynb](openwebtext.ipynb) checks the result: the sizes of the two files.
+
 [Where pre-training data comes from](notes/pretraining-data.md) compares OpenWebText with what other models train on.
 
 ### Saved model
@@ -104,7 +123,7 @@ With the environment active, run this from the repo folder:
 python -m pytest
 ```
 
-The tests cover the tokenizer, the batches, the model, the loss estimate, saving checkpoints, the charts and the command-line options. They run on the CPU in a few seconds.
+The tests cover the tokenizer, the batches, `data_extract.py` (on a few tiny made-up archives), the model, the loss estimate, saving checkpoints, the charts and the command-line options. They run on the CPU in a few seconds.
 
 These check the style, the types and the notebooks:
 
@@ -129,7 +148,8 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | `bigram.ipynb` | Tokenizer and bigram model | Done |
 | `gpt-v1.ipynb` | Checks and trains the GPT | Done |
 | `arg_parsing.py` | Example of reading options from the command line | Done |
-| `data_extract.py` | Turns the OpenWebText archives into training and validation text | Planned |
+| `data_extract.py` | Turns the OpenWebText archives into training and validation text | Done |
+| `openwebtext.ipynb` | Checks the OpenWebText files | Done |
 | `training.py` | Trains the GPT from the command line | Planned |
 | `chatbot.py` | Prompt and completion loop | Planned |
 | `tests/` | The tests, run with pytest | Done |

@@ -29,3 +29,6 @@ val_split.txt
 .idea/
 .DS_Store
 Thumbs.db
+
+# The vocabulary data_extract.py builds from OpenWebText
+vocab.txt

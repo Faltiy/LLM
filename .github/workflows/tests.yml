@@ -51,7 +51,7 @@ jobs:
 
       # The tests don't open the notebooks, so they don't need Jupyter
       - name: Install the libraries the tests use
-        run: python -m pip install "numpy>=2.6,<3" "matplotlib>=3.11,<4" mypy==2.5.0 pytest==9.2.0
+        run: python -m pip install "numpy>=2.6,<3" "matplotlib>=3.11,<4" "tqdm>=4.70,<5" mypy==2.5.0 types-tqdm==4.70.0.20261227 pytest==9.2.0
 
       - name: Check the types
         run: python -m mypy
