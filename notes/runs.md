@@ -249,7 +249,15 @@ Each chunk is 8,191 bytes from a random place, the way `get_random_chunk` reads 
 
 **Most of the vocabulary almost never appears.** 9,391 characters (29%) appear exactly once in 39 billion, and 94.7% of the vocabulary together makes up 0.004% of the text. Each of them still costs a row of the token embedding and a column of the LM head: 768 parameters at `n_embd = 384`, about 23.4 million of the 31.9 million in `training.py`'s model. A character's embedding row only changes when that character is in a batch, so for most of these it stays at its random start for a whole run. [Issue #81](https://github.com/Faltiy/LLM/issues/81) is the experiment that drops them, and these counts are its input.
 
-**The 266,986 replacement characters are damaged punctuation.** `data_extract.py` decodes each page as UTF-8 and replaces the bytes that don't fit with `U+FFFD`. The first 200 MB of `output_val.txt` hold 1,131 of them. Most stand where a quote, an apostrophe or a dash belongs, as in `That�s not for me to do,� he said` and `don�t`; most of the rest come in runs of several in a row, where whole words are lost. Those pages were saved in an older encoding such as Windows-1252, where `’` is the single byte `0x92`, which is not valid UTF-8. Decoding them as Windows-1252 instead would keep the punctuation: [issue #100](https://github.com/Faltiy/LLM/issues/100). The model learns `�` as one more character: a 300-step test run of `training.py` already wrote it twice in a 200-character sample.
+**The 266,986 replacement characters are damaged punctuation, and the damage came with the download.** The first 200 MB of `output_val.txt` hold 1,131 of them. Most stand where a quote, an apostrophe or a dash belongs, as in `That�s not for me to do,� he said` and `don�t`; most of the rest come in runs of several in a row, where whole words are lost. They look like pages saved in Windows-1252, where `’` is the single byte `0x92`, so [issue #100](https://github.com/Faltiy/LLM/issues/100) taught `data_extract.py` to read such bytes as Windows-1252. A scan of all 20,610 `.xz` files then showed that `data_extract.py` never made a single `�`:
+
+| | |
+| --- | --- |
+| Pages | 8,013,769 |
+| Pages that aren't valid UTF-8 | 0 |
+| `U+FFFD` stored in the pages, as the valid UTF-8 bytes `EF BF BD` | 266,986, in 11,484 pages |
+
+Every one was already in the files when they were packed, so whatever the original bytes were, they are gone, and re-running the extraction gives the same text. The Windows-1252 reading stays in `data_extract.py` as a safeguard for other copies of the corpus; on this one, every page takes the UTF-8 path. The model learns `�` as one more character: a 300-step test run of `training.py` already wrote it twice in a 200-character sample. Cleaning it up would mean guessing what each one stood for, such as `’` between two letters.
 
 ### The 50 rarest characters
 

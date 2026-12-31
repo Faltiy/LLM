@@ -68,32 +68,73 @@ def test_a_tiny_sample_still_has_both_splits():
 def test_reads_pages_without_tar_headers(tmp_path):
     path = tmp_path / 'subset.xz'
     write_subset(path, ['First page.', 'Second page.\n'])
-    text, chars, documents, broken = data_extract.read_xz(path)
+    text, chars, documents, cp1252, broken = data_extract.read_xz(path)
     assert text == 'First page.\nSecond page.\n'
     assert '\0' not in text and 'page.txt' not in text  # nothing from the tar headers
     assert chars == set(text)
-    assert (documents, broken) == (2, 0)
+    assert (documents, cp1252, broken) == (2, 0, 0)
 
 
 def test_reads_a_plain_xz_text_file(tmp_path):
     path = tmp_path / 'plain.xz'
     with lzma.open(path, 'wt', encoding='utf-8') as f:
         f.write('Just text,\r\nno tar.')
-    text, _, documents, _ = data_extract.read_xz(path)
+    text, _, documents, _, _ = data_extract.read_xz(path)
     assert text == 'Just text,\nno tar.\n'
     assert documents == 1
 
 
+def write_raw_pages(path, pages):
+    """Like write_subset, but the pages are bytes, so they can be in any encoding."""
+    with tarfile.open(path, 'w:xz') as archive:
+        for i, raw in enumerate(pages):
+            info = tarfile.TarInfo(f'{i:07d}-page.txt')
+            info.size = len(raw)
+            archive.addfile(info, io.BytesIO(raw))
+
+
+def test_reads_a_windows_1252_page_with_its_quotes(tmp_path):
+    path = tmp_path / 'cp1252.xz'
+    page = '\u201cThat\u2019s not for me to do,\u201d he said \u2013 for \u00a35, no more.'
+    write_raw_pages(path, [page.encode('cp1252')])
+    text, _, _, cp1252, broken = data_extract.read_xz(path)
+    assert text == page + '\n'
+    assert '\ufffd' not in text
+    assert (cp1252, broken) == (1, 0)
+
+
+def test_keeps_real_utf8_on_a_page_with_one_windows_1252_byte():
+    raw = 'café ☃ '.encode('utf-8') + b"don\x92t"
+    assert data_extract.decode(raw) == ('café ☃ don\u2019t', 'cp1252')
+
+
+def test_keeps_a_replacement_character_the_page_already_had():
+    raw = 'Cuf\ufffdn '.encode('utf-8') + b'it\x92s'
+    assert data_extract.decode(raw) == ('Cuf\ufffdn it\u2019s', 'cp1252')
+
+
+def test_utf8_pages_take_the_utf8_path():
+    assert data_extract.decode('naïve ☃'.encode('utf-8')) == ('naïve ☃', 'utf-8')
+
+
+def test_another_encoding_is_replaced_not_turned_into_nonsense():
+    raw = 'Привет, мир'.encode('cp1251')  # Cyrillic letters are bytes that fail several in a row
+    text, how = data_extract.decode(raw)
+    assert how == 'replaced'
+    assert text.startswith('\ufffd') and text.endswith('\ufffd')
+    assert ', ' in text
+
+
+def test_bytes_undefined_in_windows_1252_become_replacement_characters():
+    assert data_extract.decode(b'a\x81b') == ('a\ufffdb', 'cp1252')
+
+
 def test_counts_pages_with_broken_utf8(tmp_path):
     path = tmp_path / 'broken.xz'
-    with tarfile.open(path, 'w:xz') as archive:
-        raw = b'caf\xc3'  # the second byte of \xc3\xa9 is missing
-        info = tarfile.TarInfo('0000000-page.txt')
-        info.size = len(raw)
-        archive.addfile(info, io.BytesIO(raw))
-    text, _, _, broken = data_extract.read_xz(path)
-    assert broken == 1
-    assert text.startswith('caf')
+    write_raw_pages(path, [b'Fine.', 'Мир'.encode('cp1251'), b'caf\xc3'])  # the last ends inside a character
+    text, _, documents, cp1252, broken = data_extract.read_xz(path)
+    assert (documents, cp1252, broken) == (3, 1, 1)
+    assert 'caf\u00c3' in text  # a lone byte, read as Windows-1252
 
 
 def test_script_writes_both_splits_and_the_vocabulary(corpus, tmp_path):

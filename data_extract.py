@@ -43,24 +43,70 @@ def split_files(
     return files[:split_index], files[split_index:]
 
 
-def decode(raw: bytes) -> tuple[str, bool]:
-    """Decode UTF-8; return (text, True) if some bytes were broken and had to be replaced."""
+MAX_CP1252_RUN = 2  # a longer run of bytes that aren't UTF-8 means another encoding, such as Cyrillic
+
+
+def _windows_1252(raw: bytes) -> str | None:
+    """Decode raw as UTF-8, reading each byte that doesn't fit as Windows-1252; None if that looks wrong.
+
+    Pages saved in Windows-1252 are mostly ASCII, which reads the same in both, plus single
+    bytes such as 0x92 for an apostrophe. Reading only the bytes that fail keeps any real
+    UTF-8 on the page intact. Bytes that fail several in a row are letters of an encoding
+    like Windows-1251 or Shift-JIS, which Windows-1252 would turn into nonsense, so give up.
+    The five bytes Windows-1252 leaves undefined (0x81, 0x8D, 0x8F, 0x90, 0x9D) become U+FFFD.
+    """
+    pieces: list[str] = []
+    start = 0
+    while True:
+        try:
+            pieces.append(raw[start:].decode('utf-8'))
+            return ''.join(pieces)
+        except UnicodeDecodeError as error:
+            bad_start = start + error.start
+            pieces.append(raw[start:bad_start].decode('utf-8'))
+        # Gather the run of bytes that fail, one bad sequence at a time
+        end = bad_start
+        while end < len(raw):
+            try:
+                raw[end:end + 4].decode('utf-8')
+                break  # the next character decodes
+            except UnicodeDecodeError as error:
+                if error.start > 0:
+                    break  # raw[end] starts a good character; a later one is bad
+                end += error.end
+        if end - bad_start > MAX_CP1252_RUN:
+            return None
+        pieces.append(''.join(raw[i:i + 1].decode('cp1252', errors='replace') for i in range(bad_start, end)))
+        start = end
+
+
+def decode(raw: bytes) -> tuple[str, str]:
+    """Decode one page; return (text, how) with how one of 'utf-8', 'cp1252' or 'replaced'.
+
+    'cp1252' means some bytes weren't UTF-8 and were read as Windows-1252; 'replaced' means
+    they didn't look like Windows-1252 either, so they became U+FFFD.
+    """
     try:
-        return raw.decode('utf-8'), False
+        return raw.decode('utf-8'), 'utf-8'
     except UnicodeDecodeError:
-        return raw.decode('utf-8', errors='replace'), True
+        pass
+    text = _windows_1252(raw)
+    if text is not None:
+        return text, 'cp1252'
+    return raw.decode('utf-8', errors='replace'), 'replaced'
 
 
-def read_xz(path: str | os.PathLike[str]) -> tuple[str, set[str], int, int]:
-    """Return (text, characters, documents, broken) for one .xz file.
+def read_xz(path: str | os.PathLike[str]) -> tuple[str, set[str], int, int, int]:
+    """Return (text, characters, documents, cp1252, broken) for one .xz file.
 
     OpenWebText's .xz files are tar archives of .txt files, one per web page. Reading one as
     plain text, as the course does, would put the tar headers (file names, runs of null
     bytes) into the training text, so the pages are taken out one by one. A plain .xz text
-    file works too.
+    file works too. cp1252 and broken count the pages that decode() read as Windows-1252 and
+    the pages whose bad bytes it replaced with U+FFFD.
     """
     pieces: list[str] = []
-    broken = 0
+    paths = {'utf-8': 0, 'cp1252': 0, 'replaced': 0}
     try:
         with tarfile.open(path, 'r:xz') as archive:
             for member in archive:
@@ -68,29 +114,30 @@ def read_xz(path: str | os.PathLike[str]) -> tuple[str, set[str], int, int]:
                     continue
                 page = archive.extractfile(member)
                 assert page is not None  # isfile() members always have contents
-                text, was_broken = decode(page.read())
-                broken += was_broken
+                text, how = decode(page.read())
+                paths[how] += 1
                 pieces.append(text if text.endswith('\n') else text + '\n')
     except tarfile.ReadError:
         with lzma.open(path, 'rb') as f:
-            text, was_broken = decode(f.read())
-        broken += was_broken
+            text, how = decode(f.read())
+        paths = {'utf-8': 0, 'cp1252': 0, 'replaced': 0, how: 1}
         pieces = [text if text.endswith('\n') else text + '\n']
     text = ''.join(pieces).replace('\r', '')
-    return text, set(text), len(pieces), broken
+    return text, set(text), len(pieces), paths['cp1252'], paths['replaced']
 
 
-def write_split(paths: Sequence[str], output_path: str, workers: int, label: str) -> tuple[set[str], int, int]:
+def write_split(paths: Sequence[str], output_path: str, workers: int, label: str) -> tuple[set[str], int, int, int]:
     """Read the files in parallel and write their text to output_path in order; return the stats."""
     characters: set[str] = set()
-    documents = broken = 0
+    documents = cp1252 = broken = 0
     with open(output_path, 'w', encoding='utf-8', newline='') as out, Pool(workers) as pool:
-        for text, chars, docs, bad in tqdm(pool.imap(read_xz, paths, chunksize=4), total=len(paths), desc=label):
+        for text, chars, docs, latin, bad in tqdm(pool.imap(read_xz, paths, chunksize=4), total=len(paths), desc=label):
             out.write(text)
             characters |= chars
             documents += docs
+            cp1252 += latin
             broken += bad
-    return characters, documents, broken
+    return characters, documents, cp1252, broken
 
 
 def main() -> None:
@@ -121,10 +168,11 @@ def main() -> None:
     for label, split, name in (('train', train_files, 'output_train.txt'), ('val', val_files, 'output_val.txt')):
         output_path = os.path.join(args.output_dir, name)
         paths = [os.path.join(args.input, f) for f in split]
-        chars, documents, broken = write_split(paths, output_path, args.workers, label)
+        chars, documents, cp1252, broken = write_split(paths, output_path, args.workers, label)
         vocab |= chars
         size = os.path.getsize(output_path)
-        print(f'{name}: {size:,} bytes, {documents:,} documents, {broken:,} with broken UTF-8')
+        print(f'{name}: {size:,} bytes, {documents:,} documents, '
+              f'{cp1252:,} read as Windows-1252, {broken:,} with bytes replaced by U+FFFD')
 
     vocab_path = os.path.join(args.output_dir, 'vocab.txt')
     with open(vocab_path, 'w', encoding='utf-8', newline='') as f:
