@@ -51,6 +51,31 @@ Your copy of the notebook keeps its outputs; only the committed version loses th
 
 `wizard_of_oz.txt` is in the repo, so there is nothing to download. It is [eBook 55 from Project Gutenberg](https://www.gutenberg.org/ebooks/55) (public domain) without the Gutenberg header and licence. It is UTF-8 with curly quotes, so open it with `encoding="utf-8"`.
 
+#### OpenWebText
+
+The bigger corpus is [OpenWebText](https://skylion007.github.io/OpenWebTextCorpus/), an open copy of the WebText data that GPT-2 was trained on. It holds the text of 8,013,769 English web pages that were linked from Reddit. Its authors license the packaging under CC0 but don't own the text itself. It is too big for the repo, so download it yourself:
+
+| | |
+| --- | --- |
+| File | `openwebtext.tar.xz`, from [Zenodo](https://zenodo.org/records/3834942) |
+| Download | 12,880,027,468 bytes (12.9 GB; Windows shows it as 12.0 GB) |
+| Text inside | about 40 GB (the corpus page says 38 GB, counting the way Windows does) |
+| MD5 | `de5b8055484816de0640e928cf81099d` |
+
+The archive holds thousands of smaller `.xz` files, and those hold the text. The course used a Google Drive link on the corpus page; the page now links to [Hugging Face](https://huggingface.co/datasets/Skylion007/openwebtext) instead. That copy is in Parquet (80 files, 24.2 GB), which the next steps can't read, so use Zenodo.
+
+Put the archive in `openwebtext/` in the repo folder. Git ignores that folder, so none of it can be committed by accident. Downloading in a browser works, or use Command Prompt:
+
+```bat
+mkdir openwebtext
+curl -L -C - -o openwebtext\openwebtext.tar.xz https://zenodo.org/records/3834942/files/openwebtext.tar.xz
+certutil -hashfile openwebtext\openwebtext.tar.xz MD5
+```
+
+If the download stops, run the `curl` line again: `-C -` carries on from where it left off. `certutil` should print the MD5 above.
+
+[Where pre-training data comes from](notes/pretraining-data.md) compares OpenWebText with what other models train on.
+
 ### Saved model
 
 Running `gpt-v1.ipynb` trains the GPT and saves it to `model-01.pt` in the repo folder (about 29 MB with the notebook's settings). Git ignores the file, and each run overwrites it.
