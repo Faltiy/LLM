@@ -4,7 +4,7 @@ Results of training the models, so that changes can be compared.
 
 ## First GPT runs on The Wizard of Oz
 
-These runs use [gpt-v1.ipynb](../gpt-v1.ipynb) with its settings (`block_size = 64`, `batch_size = 128`, `n_embd = 384`, `dropout = 0.2`, seed 1337), except for what the table lists. They ran on an RTX 3060. Run A is the starting point. Each run started from new weights, so to repeat one, rename or delete `model-01.pt` first; otherwise the notebook keeps training the saved model.
+These runs use [gpt-v1.ipynb](../gpt-v1.ipynb) with its settings (`block_size = 64`, `batch_size = 128`, `n_embd = 384`, `dropout = 0.2`, seed 1337), except for what the table lists. They ran on an RTX 3060. Run A is the starting point. Each run started from new weights, so to repeat one, move both `model-01.pt` and `best.pt` aside first. Otherwise the notebook keeps training the saved model.
 
 | Run | Learning rate | `n_head` | `n_layer` | Parameters | Steps | Train loss | Val loss | Lowest val loss | Time |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

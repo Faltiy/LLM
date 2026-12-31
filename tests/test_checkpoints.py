@@ -43,6 +43,24 @@ def test_saving_replaces_the_old_file_and_leaves_no_temporary_one(tmp_path):
     assert list(tmp_path.iterdir()) == [path]
 
 
+@pytest.mark.parametrize('target', ['weight', 'running_average'])
+def test_nonfinite_state_does_not_replace_a_good_checkpoint(tmp_path, target):
+    path = tmp_path / 'model.pt'
+    model, optimizer = make_model()
+    train(model, optimizer, 2)
+    checkpoint = {'model': model.state_dict(), 'optimizer': optimizer.state_dict()}
+    save_checkpoint(checkpoint, path)
+    before = path.read_bytes()
+    if target == 'weight':
+        checkpoint['model']['weight'][0, 0] = float('nan')
+    else:
+        checkpoint['optimizer']['state'][0]['exp_avg'][0, 0] = float('inf')
+    with pytest.raises(FloatingPointError):
+        save_checkpoint(checkpoint, path)
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
 @pytest.mark.parametrize('error', [OSError, KeyboardInterrupt])
 def test_a_save_that_is_cut_short_keeps_the_old_file(tmp_path, monkeypatch, error):
     path = tmp_path / 'model.pt'
