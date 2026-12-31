@@ -214,3 +214,96 @@ The waves have nothing to learn, which takes away 24,576 of the 7,173,960 parame
 **Why GPT models use learned positions:** the first GPT paper says that it uses them instead of the waves, but not why. These runs show some practical reasons: they work without choosing a scale, and they cost almost no extra parameters. The paper's argument for waves was that they might carry over to texts longer than the ones in training. A GPT gives that up, because it never reads more than `block_size` tokens at once.
 
 This is one model size on one small book, and the longer comparison is one seed. The times aren't compared, because other programs were using the GPU. The notebook keeps learned positions, as in the video.
+
+## Checking the OpenWebText files
+
+[Issue #80](https://github.com/Faltiy/LLM/issues/80): before training on 40 GB of text, look for anything that would turn into a strange loss curve. `python corpus_check.py` wrote these tables on the files from `data_extract.py` (all 20,610 `.xz` files). It took 2 minutes 50 seconds.
+
+### 1,000 random chunks from each file
+
+Each chunk is 8,191 bytes from a random place, the way `get_random_chunk` reads them (seed 1337).
+
+| File | Bytes | Chunks | `\r` in chunks | Cut characters (bytes) | Bad UTF-8 (bytes) |
+| --- | --- | --- | --- | --- | --- |
+| `output_train.txt` | 35,787,387,838 | 1,000 | 0 | 27 | 0 |
+| `output_val.txt` | 3,977,778,143 | 1,000 | 0 | 20 | 0 |
+
+- **No carriage returns.** `data_extract.py` already removes them, so the `.replace('\r', '')` in `get_random_chunk` finds nothing to do. The full count below agrees: 0 in 39,414,617,157 characters.
+- **No broken UTF-8.** The only bytes that don't decode are the pieces of a character cut by the start or end of a chunk: 27 bytes in 1,000 training chunks, 20 in validation. `get_random_chunk` drops those, so a chunk can come out a character or two short, as its docstring says.
+
+### Every character in the two files
+
+| | |
+| --- | --- |
+| Characters in the files | 39,414,617,157 |
+| Different characters | 32,171, exactly the ones in `vocab.txt` |
+| Code points with no character assigned (Unicode 16.0) | 246 |
+| `U+FFFD`, the replacement character | 266,986 |
+
+| Appears | Characters | Share of vocab.txt | Share of the text |
+| --- | --- | --- | --- |
+| at most 1 times | 9,391 | 29.2% | 0.000024% |
+| at most 10 times | 20,150 | 62.6% | 0.000134% |
+| at most 100 times | 26,646 | 82.8% | 0.000734% |
+| at most 1,000 times | 30,474 | 94.7% | 0.004038% |
+
+**Most of the vocabulary almost never appears.** 9,391 characters (29%) appear exactly once in 39 billion, and 94.7% of the vocabulary together makes up 0.004% of the text. Each of them still costs a row of the token embedding and a column of the LM head: 768 parameters at `n_embd = 384`, about 23.4 million of the 31.9 million in `training.py`'s model. A character's embedding row only changes when that character is in a batch, so for most of these it stays at its random start for a whole run. [Issue #81](https://github.com/Faltiy/LLM/issues/81) is the experiment that drops them, and these counts are its input.
+
+**The 266,986 replacement characters are damaged punctuation.** `data_extract.py` decodes each page as UTF-8 and replaces the bytes that don't fit with `U+FFFD`. The first 200 MB of `output_val.txt` hold 1,131 of them. Most stand where a quote, an apostrophe or a dash belongs, as in `That�s not for me to do,� he said` and `don�t`; most of the rest come in runs of several in a row, where whole words are lost. Those pages were saved in an older encoding such as Windows-1252, where `’` is the single byte `0x92`, which is not valid UTF-8. Decoding them as Windows-1252 instead would keep the punctuation: [issue #100](https://github.com/Faltiy/LLM/issues/100). The model learns `�` as one more character: a 300-step test run of `training.py` already wrote it twice in a 200-character sample.
+
+### The 50 rarest characters
+
+All 50 appear once. Code points with nothing to show are unassigned in Unicode 16.0.
+
+| Code point | Character | Count |
+| --- | --- | --- |
+| U+01BB | ƻ | 1 |
+| U+02EA | ˪ | 1 |
+| U+02EB | ˫ | 1 |
+| U+02EC | ˬ | 1 |
+| U+02F2 | ˲ | 1 |
+| U+02FB | ˻ | 1 |
+| U+02FE | ˾ | 1 |
+| U+0371 | ͱ | 1 |
+| U+0378 |  | 1 |
+| U+0379 |  | 1 |
+| U+0488 | ҈ | 1 |
+| U+04CB | Ӌ | 1 |
+| U+04F6 | Ӷ | 1 |
+| U+04FC | Ӽ | 1 |
+| U+04FD | ӽ | 1 |
+| U+0506 | Ԇ | 1 |
+| U+0509 | ԉ | 1 |
+| U+050A | Ԋ | 1 |
+| U+050E | Ԏ | 1 |
+| U+0513 | ԓ | 1 |
+| U+051E | Ԟ | 1 |
+| U+051F | ԟ | 1 |
+| U+0521 | ԡ | 1 |
+| U+0527 | ԧ | 1 |
+| U+0528 | Ԩ | 1 |
+| U+052D | ԭ | 1 |
+| U+052F | ԯ | 1 |
+| U+0557 |  | 1 |
+| U+0558 |  | 1 |
+| U+0588 | ֈ | 1 |
+| U+05A2 | ֢ | 1 |
+| U+05CA |  | 1 |
+| U+05CB |  | 1 |
+| U+05EE |  | 1 |
+| U+05F5 |  | 1 |
+| U+05F7 |  | 1 |
+| U+05FD |  | 1 |
+| U+061D | ؝ | 1 |
+| U+074B |  | 1 |
+| U+0754 | ݔ | 1 |
+| U+0758 | ݘ | 1 |
+| U+075D | ݝ | 1 |
+| U+075F | ݟ | 1 |
+| U+0760 | ݠ | 1 |
+| U+0766 | ݦ | 1 |
+| U+0769 | ݩ | 1 |
+| U+076A | ݪ | 1 |
+| U+0770 | ݰ | 1 |
+| U+0771 | ݱ | 1 |
+| U+0772 | ݲ | 1 |

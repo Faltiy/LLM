@@ -103,6 +103,14 @@ The list of `.xz` files is shuffled with a fixed seed before the split, so each 
 
 [openwebtext.ipynb](openwebtext.ipynb) checks the result: the sizes of the two files, the vocabulary, and batches read from disk.
 
+To look for problems in the text itself, run:
+
+```bat
+python corpus_check.py
+```
+
+It reads 1,000 random chunks from each file, the way training does, and counts carriage returns and bytes that aren't UTF-8. Then it counts every character in the two files and lists the rarest ones in `vocab.txt`. Counting 40 GB took 3 minutes here with the default four worker processes (`--workers`); `--no-count` skips that part. The results are in [notes/runs.md](notes/runs.md#checking-the-openwebtext-files).
+
 [Where pre-training data comes from](notes/pretraining-data.md) compares OpenWebText with what other models train on.
 
 ### Saved model
@@ -151,6 +159,7 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | `data_extract.py` | Turns the OpenWebText archives into training and validation text | Done |
 | `openwebtext.ipynb` | Checks the OpenWebText files, the vocabulary and the batches read from disk | Done |
 | `training.py` | Trains the GPT from the command line | Planned |
+| `corpus_check.py` | Looks for problems in the OpenWebText files | Done |
 | `chatbot.py` | Prompt and completion loop | Planned |
 | `tests/` | The tests, run with pytest | Done |
 | `notes/` | [Write-ups](notes/README.md) of the ideas behind the code | Done |
