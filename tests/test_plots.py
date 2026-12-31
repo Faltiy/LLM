@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import pytest
 import torch
 
-from plots import plot_attention, plot_losses
+from plots import plot_attention, plot_grad_norms, plot_losses
 
 
 def test_plot_shows_both_losses_against_the_step():
@@ -47,3 +47,14 @@ def test_attention_heatmaps_reject_the_wrong_number_of_characters():
     with pytest.raises(ValueError):
         plot_attention({'Head': torch.eye(3)}, 'ab')
     plt.close('all')
+
+
+def test_grad_norm_plot_shows_every_step_and_the_limit():
+    ax = plot_grad_norms([2.5, 0.8, 0.4], 1.0)
+    norms, limit = ax.get_lines()
+
+    assert list(norms.get_xdata()) == [0, 1, 2]
+    assert list(norms.get_ydata()) == [2.5, 0.8, 0.4]
+    assert set(limit.get_ydata()) == {1.0}
+    assert ax.get_legend() is not None
+    plt.close(ax.figure)

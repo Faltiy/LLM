@@ -52,3 +52,21 @@ def plot_attention(weights, characters):
         ax.spines[:].set_color('#dddddd')
     fig.colorbar(image, ax=axes, label='Weight', shrink=0.6, ticks=[0, 0.05, 0.2, 0.5, 1])
     return fig
+
+
+def plot_grad_norms(grad_norms, max_norm, title='Gradient norm during training'):
+    """Plot the gradient norm of every step and the clipping limit; return the figure's axes.
+
+    grad_norms has one norm per step, measured before clipping.
+    """
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.plot(range(len(grad_norms)), grad_norms, color='#257de0', linewidth=1, label='Before clipping')
+    ax.axhline(max_norm, color='#f47230', linewidth=2, linestyle='--', label=f'Limit ({max_norm:g})')
+    ax.set_title(title)
+    ax.set_xlabel('Training step')
+    ax.set_ylabel('Gradient norm')
+    ax.set_ylim(bottom=0)
+    ax.grid(axis='y', color='#dddddd', linewidth=0.8)
+    ax.spines[['top', 'right']].set_visible(False)
+    ax.legend(frameon=False)
+    return ax
