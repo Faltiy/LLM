@@ -155,3 +155,54 @@ This only covers post-norm. With `pre_norm = True`, `ln_f` is the only thing tha
 | With clipping | 1.136 | 1.346 |
 
 **Did it help?** This run can't tell. The validation loss is 0.004 lower, but it is one seed, and the runs without clipping never blew up, so there was nothing for clipping to rescue. The notebook keeps it on as a safety net for longer runs and other data.
+
+## Learned against sinusoidal positions
+
+[Issue #70](https://github.com/Faltiy/LLM/issues/70) compares the learned position table with the fixed sine and cosine waves of the original transformer (`learned_positions = False`). The runs use the settings of run A, without gradient clipping, and three kinds of position vector:
+
+- **Learned:** the embedding table, which starts at random with a standard deviation of 0.02. These are the post-norm runs from the sections above.
+- **Waves:** the sines and cosines as they are, between -1 and 1. Their typical size (root mean square) is 0.71, about 35 times that of the token embeddings they are added to.
+- **Small waves:** the same waves multiplied by 0.028, so their typical size is 0.02, like the learned table at the start. This was only for the experiment; the notebook has no setting for it.
+
+The waves have nothing to learn, which takes away 24,576 of the 7,173,960 parameters (0.3%). The same seed doesn't give the same starting weights here, because the learned table uses up random numbers that the waves don't need.
+
+**1,000 steps, three seeds**
+
+| Seed | Train, learned | Train, waves | Train, small waves | Val, learned | Val, waves | Val, small waves |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1337 | 1.153 | 1.377 | 1.147 | 1.351 | 1.485 | 1.357 |
+| 1338 | 1.157 | 1.385 | 1.155 | 1.356 | 1.497 | 1.361 |
+| 1339 | 1.155 | 1.374 | 1.152 | 1.357 | 1.480 | 1.358 |
+| Average | 1.155 | 1.379 | 1.151 | 1.354 | 1.487 | 1.359 |
+
+**2,000 steps, seed 1337**
+
+![Training and validation loss over 2,000 steps. The learned positions and the small waves follow the same line. The full-size waves start much slower and only catch up on the validation loss at the end.](images/learned-sinusoidal-positions.svg)
+
+| Step | Train, learned | Train, waves | Train, small waves | Val, learned | Val, waves | Val, small waves |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 4.338 | 4.326 | 4.372 | 4.340 | 4.326 | 4.371 |
+| 100 | 2.229 | 3.045 | 2.174 | 2.239 | 3.058 | 2.188 |
+| 200 | 1.800 | 2.330 | 1.786 | 1.835 | 2.332 | 1.832 |
+| 300 | 1.598 | 2.145 | 1.584 | 1.665 | 2.155 | 1.654 |
+| 500 | 1.384 | 1.774 | 1.377 | 1.498 | 1.826 | 1.489 |
+| 800 | 1.227 | 1.491 | 1.220 | 1.393 | 1.571 | 1.384 |
+| 1,000 | 1.153 | 1.377 | 1.147 | 1.351 | 1.485 | 1.357 |
+| 1,200 | 1.096 | 1.291 | 1.093 | 1.330 | 1.430 | 1.348 |
+| 1,500 | 1.019 | 1.209 | 1.017 | 1.319 | 1.371 | 1.322 |
+| 1,800 | 0.952 | 1.132 | 0.943 | 1.331 | 1.338 | 1.334 |
+| 2,000 | 0.905 | 1.093 | 0.899 | 1.341 | 1.328 | 1.344 |
+
+| | Learned | Waves | Small waves |
+| --- | --- | --- | --- |
+| Lowest val loss | 1.319 at 1,500 | 1.328 at 2,000 | 1.322 at 1,500 |
+
+**Which is better here:** learned positions, but only because of the size of the waves. Used as they are, the waves were behind for all three seeds, by 0.12 to 0.14 on the validation set after 1,000 steps. Scaled down, they did as well as the learned table: 0.001 to 0.006 behind, which is too close to call.
+
+- **Big waves probably drown out the characters.** At the start, the sum of the two vectors is almost all position, so the model has to make the token embeddings bigger before it can tell characters apart easily. That is what it did: the typical size of its token embeddings grew from 0.02 to about 0.07 in 1,000 steps, and only to 0.024 with the small waves (seeds 1338 and 1339).
+- **The big waves catch up late.** Their lowest validation loss was at the last step, so they may not have finished improving. All three get down to about 1.32 to 1.33, the limit the other runs on this book ran into.
+- **The paper scales too, the other way round.** It multiplies the token embeddings by `sqrt(n_embd)` instead of shrinking the waves. It also found that learned positions and waves gave nearly the same results, which fits the small waves here.
+
+**Why GPT models use learned positions:** the first GPT paper says that it uses them instead of the waves, but not why. These runs show some practical reasons: they work without choosing a scale, and they cost almost no extra parameters. The paper's argument for waves was that they might carry over to texts longer than the ones in training. A GPT gives that up, because it never reads more than `block_size` tokens at once.
+
+This is one model size on one small book, and the longer comparison is one seed. The times aren't compared, because other programs were using the GPU. The notebook keeps learned positions, as in the video.
