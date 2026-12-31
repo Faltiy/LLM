@@ -76,6 +76,14 @@ certutil -hashfile openwebtext\openwebtext.tar.xz MD5
 
 If the download stops, run the `curl` line again: `-C -` carries on from where it left off. `certutil` should print the MD5 above.
 
+Then unpack the archive. Windows 10 and 11 come with `tar`, so WinRAR (which the course uses) isn't needed:
+
+```bat
+tar -xf openwebtext\openwebtext.tar.xz -C openwebtext
+```
+
+This puts 20,610 smaller `.xz` files in `openwebtext\openwebtext\`, 12.9 GB in all; it took about a minute here. Each of them is itself a compressed archive of web pages, one `.txt` file per page.
+
 [Where pre-training data comes from](notes/pretraining-data.md) compares OpenWebText with what other models train on.
 
 ### Saved model
