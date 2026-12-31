@@ -54,13 +54,15 @@ That is 13 + 6 + 1 = 20 tokens. Shift it by one as before, which gives an input 
 
 **Leaving the prompt out of the loss.** We want the model to learn to write the answer, not the question, so the targets inside the prompt are usually ignored. `F.cross_entropy` skips any target equal to `-100`. The model still reads the prompt; it just isn't scored on it. The first scored position is the last character of the prompt, where the target is the first character of the completion.
 
-**Batches.** Pairs have different lengths, but a tensor needs rows of equal length. Shorter rows are filled up at the end (padding), and the targets there are set to `-100` too. The end token can be used as the filler. The causal mask keeps the padding from affecting the real tokens, because they can't look ahead to it.
+**Batches.** Pairs have different lengths, but a tensor needs rows of equal length. Shorter rows are filled up at the end (padding), and the targets there are set to `-100` too. The end token can be used as the filler. The causal mask keeps the padding from affecting the real tokens, because they can't look ahead to it. If the filler is the end token, mask only the padding: the first `<end>` after the completion must still be scored, or the model never learns to stop.
+
+Generating for several prompts at once is different. `generate` continues from the last position of each row, so the padding has to go at the *start* of the shorter rows (left-padding). The causal mask doesn't hide it there, so attention needs a second mask that leaves the padding out, and the positions should be counted from the first real token. Our `generate` does neither, so give it one prompt at a time, or prompts of equal length.
 
 **Long pairs.** A pair still has to fit in the context: an input longer than `block_size` must be cut or left out.
 
 ## The end token
 
-The end token is one extra entry in the vocabulary that stands for no character. During fine-tuning it follows every completion, so the model learns to give it a high probability once an answer is complete. `generate` checks each token it samples and stops when it gets this one. `max_new_tokens` stays as a safety limit.
+The end token is one extra entry in the vocabulary that stands for no character. During fine-tuning it follows every completion, so the model learns to give it a high probability once an answer is complete. The extra entry needs one more row in `token_embedding_table.weight` and `lm_head.weight`, and one more number in `lm_head.bias`, with the trained values copied into the rest. `generate` checks each token it samples and stops when it gets this one. `max_new_tokens` stays as a safety limit.
 
 **Its id.** The video says `vocab_size + 1`, but ids start at 0. The book has 72 characters with ids 0 to 71, so the end token gets id 72, which is `vocab_size`. The embedding table and the last linear layer then each need `vocab_size + 1` = 73 rows of weights. The 72 old rows are copied from the pre-trained model, and only the new row starts out random.
 
@@ -95,7 +97,7 @@ prompt = encode('Who is Toto?\n')
 completion = encode('A dog.') + [end_token]
 tokens = torch.tensor(prompt + completion)
 x, y = tokens[:-1], tokens[1:].clone()  # clone, so that editing y leaves x alone
-y[:len(prompt) - 1] = -100  # don't score the prompt
+y[:max(0, len(prompt) - 1)] = -100  # don't score the prompt; max() because [:-1] would mean "all but the last"
 print(x.tolist())
 print(y.tolist())
 

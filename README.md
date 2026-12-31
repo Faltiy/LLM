@@ -14,10 +14,12 @@ Tested on Windows 11 with Python 3.14, PyTorch 2.16.0 (CUDA 13.2 build) and an N
 py -3.14 -m venv cuda
 cuda\Scripts\activate.bat
 python -m pip install torch --index-url https://download.pytorch.org/whl/cu132
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 In PowerShell, activate with `.\cuda\Scripts\Activate.ps1` instead. Windows blocks that script by default ("running scripts is disabled on this system"); if you see that error, use Command Prompt. The prompt starts with `(cuda)` once the environment is active.
+
+`requirements-dev.txt` holds everything in `requirements.txt` plus the tools that test and check the code. To only run the notebooks, `requirements.txt` is enough.
 
 Install `torch` first, from the CUDA index: on Windows, `pip install torch` without it gets the CPU-only build. For another system or CUDA version, take the command from [pytorch.org/get-started](https://pytorch.org/get-started/locally/).
 
@@ -37,15 +39,15 @@ python -m ipykernel install --user --name=cuda --display-name "cuda-gpt"
 
 Then open a notebook with `jupyter notebook bigram.ipynb`, or in VS Code, and pick `cuda-gpt` as the kernel. The first cell of `bigram.ipynb` should return `True`. If you move the repo folder, run the command again: the kernel stores the full path to the environment.
 
-Run these once after cloning, so notebook outputs are removed when you commit:
+Run this once after cloning:
 
 ```bat
-nbstripout --install
-git config filter.nbstripout.clean "\"%CD:\=/%/cuda/Scripts/python.exe\" -m nbstripout --keep-id"
-git config filter.nbstripout.extrakeys "metadata.language_info.codemirror_mode metadata.language_info.file_extension metadata.language_info.mimetype metadata.language_info.nbconvert_exporter metadata.language_info.pygments_lexer metadata.language_info.version"
+pre-commit install
 ```
 
-Your copy of the notebook keeps its outputs; only the committed version loses them. The second command (for Command Prompt) keeps the cell ids. Without it, `nbstripout` renumbers them, and adding one cell changes the id of every cell after it. The third command drops the Python version and other details that Jupyter adds on every run. These settings live in `.git`, so every new clone needs them, and they store the path to the environment, so run them again if you move the repo folder.
+It checks each commit with the hooks in [`.pre-commit-config.yaml`](.pre-commit-config.yaml). One of them, `nbstripout`, removes notebook outputs and details such as the Python version, but keeps the cell ids. If a hook changes a file, the commit stops: `git add` the file and commit again. Unlike a Git filter, the hook changes your own copy of the notebook too, so its outputs are gone after the commit.
+
+If you set up this repo before it used pre-commit, turn off the old filter with `nbstripout --uninstall`.
 
 ### Data
 
@@ -78,7 +80,7 @@ If the download stops, run the `curl` line again: `-C -` carries on from where i
 
 ### Saved model
 
-Running `gpt-v1.ipynb` trains the GPT and saves it to `model-01.pt` in the repo folder (about 86 MB with the notebook's settings). It saves every `eval_iters` steps, so a crash loses little, and also when you stop it with the notebook's interrupt button (Ctrl+C in a terminal). `best.pt` keeps the version with the lowest validation loss. Git ignores both files.
+Running `gpt-v1.ipynb` trains the GPT and saves it to `model-01.pt` in the repo folder (about 86 MB with the notebook's settings). It saves every `eval_interval` steps, so a crash loses little, and also when you stop it with the notebook's interrupt button (Ctrl+C in a terminal). `best.pt` keeps the version with the lowest validation loss. Git ignores both files.
 
 The next run loads `model-01.pt` if it is there, trains it for another `max_iters` steps and overwrites it, so you can train in several sessions. After you stop a run, the next one carries on from the step it reached. To start from scratch, rename or delete `model-01.pt`; the new run then also replaces `best.pt`, so copy that first if you want to keep it. You also need to do that after changing a setting such as `n_embd` or `final_norm`: the notebook stops with an error if the file's settings don't match.
 
@@ -94,23 +96,33 @@ With the environment active, run this from the repo folder:
 python -m pytest
 ```
 
-The tests cover the tokenizer, `get_batch`, saving checkpoints and the charts. They run on the CPU in a few seconds.
+The tests cover the tokenizer, the batches, the model, the loss estimate, saving checkpoints, the charts and the command-line options. They run on the CPU in a few seconds.
 
-GitHub Actions runs them too, on every push and pull request ([`tests.yml`](.github/workflows/tests.yml)). Its machines have no GPU, so new tests must pick the device with `torch.cuda.is_available()` and keep models tiny.
+These check the style, the types and the notebooks:
 
-## Planned files
+```bat
+pre-commit run --all-files
+mypy
+```
 
-| File | What it is for |
-| --- | --- |
-| `wizard_of_oz.txt` | The first training text |
-| `data.py` | The tokenizer and `get_batch`, shared by the notebooks |
-| `checkpoints.py` | Saves the model safely during training, shared by the notebooks |
-| `plots.py` | The loss curve and attention charts, shared by the notebooks |
-| `torch-examples.ipynb` | PyTorch warm-up |
-| `bigram.ipynb` | Tokenizer and bigram model |
-| `gpt-v1.ipynb` | The GPT model |
-| `data-extract.py` | Turns the OpenWebText archives into training and validation text |
-| `training.py` | Trains the GPT from the command line |
-| `chatbot.py` | Prompt and completion loop |
-| `tests/` | The tests, run with pytest |
-| `notes/` | [Write-ups](notes/README.md) of the ideas behind the code |
+GitHub Actions runs all of these for every pull request and every push to `main`, with the tests on both Windows and Linux ([`tests.yml`](.github/workflows/tests.yml)). Its machines have no GPU, so new tests must pick the device with `torch.cuda.is_available()` and keep models tiny.
+
+## Files
+
+| File | What it is for | Status |
+| --- | --- | --- |
+| `wizard_of_oz.txt` | The first training text | Done |
+| `data.py` | The tokenizer, the training and validation split, and `get_batch` | Done |
+| `model.py` | The GPT and its settings (`GPTConfig`) | Done |
+| `checkpoints.py` | Saves a checkpoint without ever leaving a half-written file | Done |
+| `evaluate.py` | The loss estimate and its history, shared by the notebooks | Done |
+| `plots.py` | The loss curve, attention and gradient norm charts, shared by the notebooks | Done |
+| `torch-examples.ipynb` | PyTorch warm-up | Done |
+| `bigram.ipynb` | Tokenizer and bigram model | Done |
+| `gpt-v1.ipynb` | Checks and trains the GPT | Done |
+| `arg_parsing.py` | Example of reading options from the command line | Done |
+| `data_extract.py` | Turns the OpenWebText archives into training and validation text | Planned |
+| `training.py` | Trains the GPT from the command line | Planned |
+| `chatbot.py` | Prompt and completion loop | Planned |
+| `tests/` | The tests, run with pytest | Done |
+| `notes/` | [Write-ups](notes/README.md) of the ideas behind the code | Done |

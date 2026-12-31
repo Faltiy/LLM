@@ -1,0 +1,18 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+
+  - repo: https://github.com/kynan/nbstripout
+    rev: 0.9.2
+    hooks:
+      - id: nbstripout
+        args:
+          - --keep-id
+          - --extra-keys
+          - >-
+            metadata.language_info.codemirror_mode metadata.language_info.file_extension
+            metadata.language_info.mimetype metadata.language_info.nbconvert_exporter
+            metadata.language_info.pygments_lexer metadata.language_info.version

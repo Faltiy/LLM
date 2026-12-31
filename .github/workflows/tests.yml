@@ -2,14 +2,39 @@ name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+# A new push to the same branch stops the run for the old one
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  pytest:
+  lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Check the style and that notebooks have no outputs
+        run: |
+          python -m pip install pre-commit==4.7.0
+          pre-commit run --all-files --show-diff-on-failure
+
+  pytest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -18,15 +43,18 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements*.txt
 
-      # The runners have no GPU, so take the CPU build: it is much smaller than the CUDA one.
-      # It goes first so that requirements.txt finds torch already installed.
+      # The runners have no GPU, so take the CPU build: it is much smaller than the CUDA one
       - name: Install PyTorch (CPU)
-        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+        run: python -m pip install "torch>=2.16,<3" --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Install the other requirements
-        run: python -m pip install -r requirements.txt
+      # The tests don't open the notebooks, so they don't need Jupyter
+      - name: Install the libraries the tests use
+        run: python -m pip install "numpy>=2.6,<3" "matplotlib>=3.11,<4" mypy==2.5.0 pytest==9.2.0
+
+      - name: Check the types
+        run: python -m mypy
 
       - name: Run the tests
         run: python -m pytest

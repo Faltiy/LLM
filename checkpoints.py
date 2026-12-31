@@ -1,11 +1,13 @@
 """Saving training checkpoints, shared by the notebooks and scripts."""
 
 import os
+from os import PathLike
+from typing import Any
 
 import torch
 
 
-def save_checkpoint(checkpoint, path):
+def save_checkpoint(checkpoint: dict[str, Any], path: str | PathLike[str]) -> None:
     """Write checkpoint to path without ever leaving a half-written file there.
 
     It is written to a temporary file next to path first and renamed once it is complete.

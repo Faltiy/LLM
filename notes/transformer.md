@@ -70,7 +70,7 @@ In training the whole correct translation is known, so all positions are done at
 
 Every part is followed by its own "add and norm".
 
-**Multi-head attention** lets tokens gather information from each other. Several heads run side by side, each free to look for something different. [Issue #37](https://github.com/Faltiy/LLM/issues/37) covers how a head works. The three uses differ in what they may look at:
+**Multi-head attention** lets tokens gather information from each other. Several heads run side by side, each free to look for something different. [Attention](attention.md) covers how a head works. The three uses differ in what they may look at:
 
 - **In the encoder**, every token sees the whole source sentence, before and after it.
 - **Masked, in the decoder**, a token sees only itself and earlier tokens. Otherwise it could read the answer it is meant to predict.

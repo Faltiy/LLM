@@ -7,7 +7,7 @@
 
 ## The kinds, and where our model uses them
 
-The GPT is built in the issues for [section 6](https://github.com/Faltiy/LLM/issues/6). Until then, only the softmax rows marked "bigram" exist in code.
+The GPT is in [model.py](../model.py) and the bigram model in [bigram.ipynb](../bigram.ipynb).
 
 | Kind | What the result looks like | Where it appears in our model |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ The GPT is built in the issues for [section 6](https://github.com/Faltiy/LLM/iss
 | Z-score | mean 0, standard deviation 1 | Not by itself, but it is the first half of LayerNorm |
 | Unit vector (L2) | the vector has length 1 | Nowhere |
 | Batch norm | z-score of each feature, across the batch | Nowhere |
-| Layer norm | z-score of each token's own features, then a learned scale and shift | Twice in every `Block` (`ln1` after attention, `ln2` after the feed-forward layer), and once after the last block (`ln_f`) |
+| Layer norm | z-score of each token's own features, then a learned scale and shift | Twice in every `Block` (with post-norm, our default, `ln1` comes after attention and `ln2` after the feed-forward layer; with pre-norm each comes before), and once after the last block (`ln_f`) |
 | Softmax | all values above 0, adding up to 1 | The probabilities for the next character in `generate` (bigram and GPT), inside `F.cross_entropy` (bigram and GPT), and the attention weights in every `Head` |
 
 ## How each one works
@@ -45,6 +45,8 @@ Inside the GPT, the data has shape `(B, T, C)`: `B` sequences, `T` tokens in eac
 | --- | --- | --- | --- |
 | Batch norm | `B` and `T`, separately for each feature | yes | no |
 | Layer norm | `C`, separately for each token | no | yes |
+
+PyTorch's `nn.BatchNorm1d` expects the features in the middle, `(B, C, T)`, so our data would need `x.transpose(1, 2)` first. `nn.LayerNorm` takes `(B, T, C)` as it is.
 
 ## In the GPT
 

@@ -8,7 +8,7 @@ Attention is how tokens share information. Before it, each token only knows abou
 attention(Q, K, V) = softmax(Q @ Kᵀ / sqrt(d_k)) @ V
 ```
 
-The rest of this note takes that line apart. The code for it will be the `Head` class ([issue #46](https://github.com/Faltiy/LLM/issues/46)).
+The rest of this note takes that line apart. The code for it is the `Head` class in [model.py](../model.py).
 
 ## The steps
 
@@ -135,7 +135,7 @@ The result has the same shape as the input, so blocks can be stacked.
 
 ## In PyTorch
 
-One head, without the dropout that `Head` will add:
+One head, without the dropout that `Head` adds:
 
 ```python
 import torch
@@ -176,6 +176,6 @@ print(torch.allclose(out[:, 5:], out2[:, 5:], atol=1e-6))  # False
 
 ## Further reading
 
-- [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (Vaswani et al.), sections 3.2.1 to 3.2.3
+- [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (Vaswani and others), sections 3.2.1 to 3.2.3
 - [`F.scaled_dot_product_attention`](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html) in the PyTorch documentation
 - [Softmax and the other kinds of normalisation](normalization.md)

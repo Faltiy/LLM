@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from data import get_batch, make_tokenizer
+from data import get_batch, make_tokenizer, split_data
 
 BOOK = Path(__file__).parent.parent / 'wizard_of_oz.txt'
 
@@ -41,6 +41,33 @@ def test_encode_rejects_a_character_outside_the_vocabulary():
         encode('abz')
 
 
+def test_decode_rejects_an_unknown_id():
+    _, decode = make_tokenizer(['a', 'b', 'c'])
+    with pytest.raises(KeyError):
+        decode([0, 3])
+
+
+def test_decode_accepts_a_tensor():
+    _, decode = make_tokenizer(['a', 'b', 'c'])
+    assert decode(torch.tensor([2, 0, 1])) == 'cab'
+
+
+def test_tokenizer_rejects_duplicates():
+    with pytest.raises(ValueError, match='duplicates'):
+        make_tokenizer(['a', 'b', 'a'])
+
+
+def test_tokenizer_accepts_a_generator():
+    encode, decode = make_tokenizer(ch for ch in 'abc')
+    assert decode(encode('cab')) == 'cab'
+
+
+def test_split_keeps_every_token_in_order():
+    splits = split_data(torch.arange(10))
+    assert splits['train'].tolist() == [0, 1, 2, 3, 4, 5, 6, 7]
+    assert splits['val'].tolist() == [8, 9]
+
+
 @pytest.mark.parametrize('block_size, batch_size', [(8, 4), (64, 128), (1, 1)])
 def test_batch_shapes(block_size, batch_size):
     x, y = get_batch(torch.arange(1000), block_size, batch_size)
@@ -62,3 +89,23 @@ def test_batches_reach_both_ends_of_the_data():
     x, y = get_batch(torch.arange(10), block_size=8, batch_size=200)
     assert set(x[:, 0].tolist()) == {0, 1}
     assert y.max() == 9
+
+
+@pytest.mark.parametrize('length, block_size, batch_size', [(8, 8, 4), (0, 1, 1), (10, 0, 4), (10, 8, 0), (10, -1, 4)])
+def test_batch_rejects_impossible_sizes(length, block_size, batch_size):
+    with pytest.raises(ValueError):
+        get_batch(torch.arange(length), block_size, batch_size)
+
+
+def test_batch_goes_to_the_device():
+    x, y = get_batch(torch.arange(10), block_size=8, batch_size=2, device='meta')
+    assert x.device.type == y.device.type == 'meta'
+
+
+def test_a_generator_repeats_batches_and_leaves_the_global_one_alone():
+    before = torch.get_rng_state()
+    first, second = (
+        get_batch(torch.arange(1000), 8, 4, generator=torch.Generator().manual_seed(1))[0] for _ in range(2)
+    )
+    assert torch.equal(first, second)
+    assert torch.equal(torch.get_rng_state(), before)
