@@ -121,7 +121,19 @@ The next run loads `model-01.pt` if it is there, trains it for another `max_iter
 
 Each file holds the weights (`state_dict`), the optimizer's state, the model's settings, the vocabulary, the number of steps trained and the lowest validation loss, written with `torch.save`. The course pickles the whole model object instead. That only loads where the same classes are defined and can break when they change, so moving the classes to another file would make old models unreadable. Weights and settings don't have that problem, and `torch.load(..., weights_only=True)` can open them without running any code from the file.
 
-The other training steps and the chat steps go here as they are built.
+### Training from a terminal
+
+`training.py` trains the same GPT on OpenWebText without Jupyter. It needs the three files from "OpenWebText" above:
+
+```bat
+python training.py -batch_size 32
+```
+
+`-batch_size` is the course's spelling; `-b` and `--batch-size` work too. It trains for `--max-iters` steps (200 by default), prints the losses every `--eval-interval` steps and saves the model to `model-owt.pt`. Like the notebook, the next run loads that file and carries on, and Ctrl+C saves before it stops. `--data-dir` points at the folder with the OpenWebText files if they aren't in the repo folder, and `--model` picks another file. `python training.py --help` lists every option.
+
+The validation loss is measured on the same batches at every report and in every run with the same `--seed`, so two reports differ only because of training. With OpenWebText's 32,171 characters the model has 31,858,091 parameters, and `model-owt.pt` is about 383 MB, most of it the optimizer's state.
+
+The chat steps go here as they are built.
 
 ### Tests
 
@@ -150,7 +162,7 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | `data.py` | The tokenizer, the training and validation split, `get_batch`, and reading `vocab.txt` and chunks of the big OpenWebText files | Done |
 | `model.py` | The GPT and its settings (`GPTConfig`) | Done |
 | `checkpoints.py` | Saves a checkpoint without ever leaving a half-written file | Done |
-| `evaluate.py` | The loss estimate, the fixed validation batches and the loss history, shared by the notebooks | Done |
+| `evaluate.py` | The loss estimate, the fixed validation batches and the loss history, shared by the notebooks and `training.py` | Done |
 | `plots.py` | The loss curve, attention and gradient norm charts, shared by the notebooks | Done |
 | `torch-examples.ipynb` | PyTorch warm-up | Done |
 | `bigram.ipynb` | Tokenizer and bigram model | Done |
@@ -158,7 +170,7 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | `arg_parsing.py` | Example of reading options from the command line | Done |
 | `data_extract.py` | Turns the OpenWebText archives into training and validation text | Done |
 | `openwebtext.ipynb` | Checks the OpenWebText files, the vocabulary and the batches read from disk | Done |
-| `training.py` | Trains the GPT from the command line | Planned |
+| `training.py` | Trains the GPT on OpenWebText from the command line | Done |
 | `corpus_check.py` | Looks for problems in the OpenWebText files | Done |
 | `chatbot.py` | Prompt and completion loop | Planned |
 | `tests/` | The tests, run with pytest | Done |
