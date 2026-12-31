@@ -3,7 +3,8 @@
 import math
 import os
 import random
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 
 import torch
 import torch.nn as nn
@@ -42,7 +43,18 @@ def fixed_file_batches(
     return batches
 
 
-@torch.no_grad()
+@contextmanager
+def evaluating(model: nn.Module) -> Iterator[None]:
+    """Turn off dropout and gradients, restoring the previous mode even on interruption."""
+    was_training = model.training
+    try:
+        model.eval()
+        with torch.no_grad():
+            yield
+    finally:
+        model.train(was_training)
+
+
 def estimate_loss(
     model: nn.Module,
     splits: Mapping[str, torch.Tensor | Callable[[], Batch]],
@@ -59,9 +71,7 @@ def estimate_loss(
     the same ones every time (see fixed_batches).
     """
     averages = {}
-    was_training = model.training
-    model.eval()
-    try:
+    with evaluating(model):
         for split, source in splits.items():
             losses = torch.zeros(eval_batches)
             for k in range(eval_batches):
@@ -76,8 +86,8 @@ def estimate_loss(
                 raise ValueError(f'{split!r} is in both splits and fixed')
             total = sum(model(x.to(device), y.to(device))[1].item() for x, y in batches)
             averages[split] = total / len(batches)
-    finally:
-        model.train(was_training)  # back to the mode it was in, even after an error
+    if not all(math.isfinite(value) for value in averages.values()):
+        raise FloatingPointError('Nonfinite loss. Check the model before saving or continuing.')
     return averages
 
 

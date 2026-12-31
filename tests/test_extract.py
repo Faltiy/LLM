@@ -104,7 +104,7 @@ def test_reads_a_windows_1252_page_with_its_quotes(tmp_path):
 
 
 def test_keeps_real_utf8_on_a_page_with_one_windows_1252_byte():
-    raw = 'café ☃ '.encode('utf-8') + b"don\x92t"
+    raw = 'café ☃ '.encode() + b"don\x92t"
     assert data_extract.decode(raw) == ('café ☃ don\u2019t', 'cp1252')
 
 
@@ -114,7 +114,7 @@ def test_keeps_a_replacement_character_the_page_already_had():
 
 
 def test_utf8_pages_take_the_utf8_path():
-    assert data_extract.decode('naïve ☃'.encode('utf-8')) == ('naïve ☃', 'utf-8')
+    assert data_extract.decode('naïve ☃'.encode()) == ('naïve ☃', 'utf-8')
 
 
 def test_another_encoding_is_replaced_not_turned_into_nonsense():

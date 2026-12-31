@@ -84,6 +84,17 @@ def test_targets_are_the_inputs_shifted_by_one():
     assert torch.equal(y, x + 1)
 
 
+def test_cpu_inputs_and_targets_can_be_masked_independently():
+    tokens = torch.arange(12)
+    x, y = get_batch(tokens, block_size=4, batch_size=2)
+    original_x, original_y = x.clone(), y.clone()
+    x[:, 1] = -1
+    assert torch.equal(y, original_y)
+    y[:, 1] = -100
+    assert torch.equal(x[:, 2], original_x[:, 2])
+    assert torch.equal(tokens, torch.arange(12))
+
+
 def test_batches_reach_both_ends_of_the_data():
     # 10 characters and blocks of 8 leave two start positions, 0 and 1.
     # With 200 blocks, the chance of missing one of them is about 1 in 10**60.

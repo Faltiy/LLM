@@ -101,4 +101,5 @@ def get_batch(
     ix = torch.randint(len(tokens) - block_size, (batch_size,), generator=generator)
     # Row i holds the positions ix[i], ix[i] + 1, ..., ix[i] + block_size
     chunks = tokens[ix[:, None] + torch.arange(block_size + 1)]
-    return chunks[:, :-1].to(device), chunks[:, 1:].to(device)
+    # The two slices overlap. Masking a target in place must not change an input.
+    return chunks[:, :-1].to(device), chunks[:, 1:].to(device, copy=True)
