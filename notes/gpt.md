@@ -37,7 +37,7 @@ What remains of a decoder layer is attention and a feed-forward layer. That is t
 
 The final LayerNorm comes from later GPTs that use [pre-norm](transformer.md#layernorm-the-norm-and-where-it-goes), where nothing else normalises the last block's output. Our first version is post-norm, so each block already ends in a LayerNorm and the extra one [made no measurable difference](runs.md#with-and-without-the-final-layernorm) when we tested it. The video includes it, so we do too.
 
-## The GPT we will build
+## The GPT we build
 
 The [video draws this](https://www.youtube.com/watch?v=UU1WVnMk4E8&t=12305s) too. The class that owns each box is in **bold**. Dotted arrows are the residual connections.
 
@@ -67,7 +67,7 @@ flowchart TB
     SM --> OUT["Next-token probabilities"]
 ```
 
-The same boxes, with the names the code will use and the shape that comes out of each. `B` is the batch size, `T` the number of tokens, and the sizes are the ones in `gpt-v1.ipynb` (`n_embd = 384`, `n_head = 4`).
+The same boxes, with the names the code uses and the shape that comes out of each. `B` is the batch size, `T` the number of tokens, and the sizes are the ones in `gpt-v1.ipynb` (`n_embd = 384`, `n_head = 4`).
 
 | Box | Class | In the code | Output shape | Issue |
 | --- | --- | --- | --- | --- |

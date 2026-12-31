@@ -66,14 +66,14 @@ Two things limit which pairs we can use:
 - **Length.** The prompt, a line break and the completion must fit in `block_size`. (The end token is only ever a target, so [it doesn't count](fine-tuning.md#a-fine-tuning-pair).)
 - **Characters.** `encode` fails on a character that isn't in the vocabulary. *The Wizard of Oz* has curly quotes but no straight `'` or `"`, and no digits except 0, 1 and 9.
 
-Run this from the repo folder to count what is left. It reads the file from the web and saves nothing.
+Run this from the repo folder to count what is left. It reads the file from the web and saves nothing. The long code in the address is one fixed version of the dataset (a commit), so the counts stay the same if the file is ever changed.
 
 ```python
 import json
 from urllib.request import urlopen
 
-url = 'https://huggingface.co/datasets/databricks/databricks-dolly-15k/resolve/main/databricks-dolly-15k.jsonl'
-with urlopen(url) as response:
+url = 'https://huggingface.co/datasets/databricks/databricks-dolly-15k/resolve/bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a/databricks-dolly-15k.jsonl'
+with urlopen(url, timeout=60) as response:
     pairs = [json.loads(line) for line in response]
 print(len(pairs), 'pairs')
 
@@ -101,6 +101,8 @@ block_size 512: 7695 fit, 4596 of them use only known characters
 ```
 
 So the context length matters most. At `block_size = 64` only 370 pairs are usable, which is very few to learn from. At 256 there are 3,121. Training on OpenWebText should help with the characters, because its vocabulary will be larger.
+
+Real LLMs avoid most of this by splitting text into **subwords** instead of characters, usually with byte-pair encoding (BPE). One token then covers several characters, so the same `block_size` holds much more text, and a byte-level BPE has no unknown characters at all. [Issue #88](https://github.com/Faltiy/LLM/issues/88) is about trying it here.
 
 Don't commit the data: this repo is public and [its rules](https://github.com/Faltiy/LLM/issues/98) keep datasets out of it. Let the fine-tuning code download it.
 

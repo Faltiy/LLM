@@ -28,7 +28,14 @@ Losses are averages over 100 batches (`estimate_loss`), measured at the last ste
 
 **How far to trust small differences:** these are single runs with one seed. Repeating A and B with the same seed changed the losses by up to 0.001 and 0.026, because the GPU isn't fully deterministic. So B, D and E are too close to rank.
 
-### Loss as a rough accuracy
+**What these runs can't tell:**
+
+- Run D doubles `n_head` and `n_layer` together, so it can't show which of the two made the difference.
+- Every run keeps one learning rate from start to finish, with no warm-up. That includes the post-norm and pre-norm comparison below, and post-norm is [the one that needs warm-up more](transformer.md).
+- The commit each run used wasn't written down. New runs should list it.
+- Run A's settings appear more than once in this file with slightly different losses. That is the variation between repeats described above, not a change in the settings.
+
+### Loss as a probability
 
 `exp(-loss)` turns a loss back into a probability: roughly the chance the model gives to the right next character. The video reads a loss of 1.01 as about 36% this way.
 

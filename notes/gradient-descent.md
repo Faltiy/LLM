@@ -60,6 +60,8 @@ These rates only suit this curve. For real models the useful values are much sma
 <details>
 <summary>Code for the table</summary>
 
+The chart comes from [images/learning_rate.py](images/learning_rate.py).
+
 ```python
 for learning_rate in [0.01, 0.3, 1.05]:
     w = 4.0

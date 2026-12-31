@@ -50,7 +50,7 @@ The paper's base model has `N = 6` layers in each half, 512 features per token, 
 
 **Embeddings.** Each token looks up a learned vector, as in the bigram model. There the vector was the scores for the next character. Here it is a list of features that the layers go on to refine.
 
-**Positional encodings.** Attention on its own has no sense of order: shuffle the tokens and each one still gets the same result. So a vector that depends only on the position is added to each embedding. The paper uses fixed sine and cosine waves of different wavelengths. It also tried learned positions and got nearly identical results. Our GPT will use learned ones.
+**Positional encodings.** Attention on its own has no sense of order: shuffle the tokens and each one still gets the same result. So a vector that depends only on the position is added to each embedding. The paper uses fixed sine and cosine waves of different wavelengths. It also tried learned positions and got nearly identical results. Our GPT uses learned ones.
 
 **Outputs, shifted right.** The decoder's input is the translation itself, moved along by one place with a start token in front. At each position it sees the tokens before that position and has to predict the one that belongs there. It is the same idea as `x` and `y` in `get_batch`:
 
@@ -70,7 +70,7 @@ In training the whole correct translation is known, so all positions are done at
 
 Every part is followed by its own "add and norm".
 
-**Multi-head attention** lets tokens gather information from each other. Several heads run side by side, each free to look for something different. [Issue #37](https://github.com/Faltiy/LLM/issues/37) covers how a head works. The three uses differ in what they may look at:
+**Multi-head attention** lets tokens gather information from each other. Several heads run side by side, each free to look for something different. [Attention](attention.md) covers how a head works. The three uses differ in what they may look at:
 
 - **In the encoder**, every token sees the whole source sentence, before and after it.
 - **Masked, in the decoder**, a token sees only itself and earlier tokens. Otherwise it could read the answer it is meant to predict.
