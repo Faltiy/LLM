@@ -1,6 +1,9 @@
 """Charts shared by the training notebooks."""
 
+import math
+
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap, PowerNorm
 
 
 def plot_losses(history, title='Loss during training'):
@@ -18,3 +21,34 @@ def plot_losses(history, title='Loss during training'):
     ax.spines[['top', 'right']].set_visible(False)
     ax.legend(frameon=False)
     return ax
+
+
+def plot_attention(weights, characters):
+    """Draw attention weights as heatmaps, two to a row; return the figure.
+
+    weights maps a title to a (T, T) tensor, one for each head. characters is the text they belong to, T long.
+    Row t shows where character t looks. All the heatmaps share one colour scale.
+    """
+    labels = [{' ': '␣', '\n': '↵'}.get(ch, ch) for ch in characters]  # spaces and newlines would be invisible
+    ticks = range(len(labels))
+    colours = LinearSegmentedColormap.from_list('weights', ['#ffffff', '#257de0', '#0b2f5c'])
+    scale = PowerNorm(0.5, vmin=0, vmax=1)  # square root, so that small weights still differ from 0
+
+    columns = min(2, len(weights))
+    rows = math.ceil(len(weights) / columns)
+    fig, axes = plt.subplots(rows, columns, figsize=(5.6 * columns, 5.4 * rows), squeeze=False, layout='constrained')
+    for ax in axes.flat[len(weights):]:
+        ax.set_visible(False)
+    for ax, (title, wei) in zip(axes.flat, weights.items()):
+        if wei.shape != (len(labels), len(labels)):
+            raise ValueError(f'{title}: weights of shape {tuple(wei.shape)} for {len(labels)} characters')
+        image = ax.imshow(wei.cpu().numpy(), cmap=colours, norm=scale)
+        ax.set_title(title)
+        ax.set_xticks(ticks, labels, fontsize=8)
+        ax.set_yticks(ticks, labels, fontsize=8)
+        ax.tick_params(length=0)
+        ax.set_xlabel('Looked at')
+        ax.set_ylabel('Looking')
+        ax.spines[:].set_color('#dddddd')
+    fig.colorbar(image, ax=axes, label='Weight', shrink=0.6, ticks=[0, 0.05, 0.2, 0.5, 1])
+    return fig

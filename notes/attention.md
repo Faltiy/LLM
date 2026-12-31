@@ -117,7 +117,7 @@ For example, the "fleas" row is `e^0, e^2, e^1, e^1` = `1, 7.39, 2.72, 2.72`, ea
 
 The mask removed three of the "high" scores. "my" can only look at itself, and "dog" can't see "fleas" yet. A GPT has to work this way: when it reads "my", nobody has written "dog".
 
-Our model works on characters, so its real grid has a row for each character. Words just make the idea easier to see.
+Our model works on characters, so its real grid has a row for each character. Words just make the idea easier to see. The last section of [gpt-v1.ipynb](../gpt-v1.ipynb) draws the real grids from the trained model.
 
 ## Multiple heads
 

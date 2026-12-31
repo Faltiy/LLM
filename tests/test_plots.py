@@ -4,8 +4,9 @@ matplotlib.use('Agg')  # draw without opening a window
 
 import matplotlib.pyplot as plt
 import pytest
+import torch
 
-from plots import plot_losses
+from plots import plot_attention, plot_losses
 
 
 def test_plot_shows_both_losses_against_the_step():
@@ -24,4 +25,25 @@ def test_plot_shows_both_losses_against_the_step():
 def test_plot_rejects_lists_of_different_lengths():
     with pytest.raises(ValueError):
         plot_losses({'step': [0, 500], 'train': [4.7], 'val': [4.8, 2.7]})
+    plt.close('all')
+
+
+def test_attention_heatmaps_show_each_heads_weights():
+    even = torch.tril(torch.ones(3, 3)) / torch.tensor([[1.0], [2.0], [3.0]])
+    weights = {'Even': even, 'Itself': torch.eye(3), 'First': torch.tensor([[1.0, 0, 0]] * 3)}
+    fig = plot_attention(weights, 'a \n')
+    axes = {ax.get_title(): ax for ax in fig.axes if ax.get_title()}
+
+    assert set(axes) == set(weights)
+    for title, ax in axes.items():
+        assert torch.equal(torch.tensor(ax.images[0].get_array()), weights[title])
+        assert [t.get_text() for t in ax.get_xticklabels()] == ['a', '␣', '↵']
+        assert [t.get_text() for t in ax.get_yticklabels()] == ['a', '␣', '↵']
+        assert ax.images[0].get_clim() == (0, 1)  # one scale, so the heads can be compared
+    plt.close(fig)
+
+
+def test_attention_heatmaps_reject_the_wrong_number_of_characters():
+    with pytest.raises(ValueError):
+        plot_attention({'Head': torch.eye(3)}, 'ab')
     plt.close('all')
