@@ -80,11 +80,11 @@ If the download stops, run the `curl` line again: `-C -` carries on from where i
 
 ### Saved model
 
-Running `gpt-v1.ipynb` trains the GPT and saves it to `model-01.pt` in the repo folder (about 29 MB with the notebook's settings). Git ignores the file.
+Running `gpt-v1.ipynb` trains the GPT and saves it to `model-01.pt` in the repo folder (about 86 MB with the notebook's settings). It saves every `eval_interval` steps, so a crash loses little, and also when you stop it with the notebook's interrupt button (Ctrl+C in a terminal). `best.pt` keeps the version with the lowest validation loss. Git ignores both files.
 
-The next run loads `model-01.pt` if it is there, trains it for another `max_iters` steps and overwrites it, so you can train in several sessions. To start from scratch, rename or delete the file. You also need to do that after changing a setting such as `n_embd` or `final_norm`: the notebook stops with an error if the file's settings don't match.
+The next run loads `model-01.pt` if it is there, trains it for another `max_iters` steps and overwrites it, so you can train in several sessions. After you stop a run, the next one carries on from the step it reached. To start from scratch, rename or delete `model-01.pt`; the new run then also replaces `best.pt`, so copy that first if you want to keep it. You also need to do that after changing a setting such as `n_embd` or `final_norm`: the notebook stops with an error if the file's settings don't match.
 
-The file holds the weights (`state_dict`), the model's settings, the vocabulary and the number of steps trained, written with `torch.save`. The course pickles the whole model object instead. That only loads where the same classes are defined and can break when they change, so moving the classes to another file would make old models unreadable. Weights and settings don't have that problem, and `torch.load(..., weights_only=True)` can open them without running any code from the file.
+Each file holds the weights (`state_dict`), the optimizer's state, the model's settings, the vocabulary, the number of steps trained and the lowest validation loss, written with `torch.save`. The course pickles the whole model object instead. That only loads where the same classes are defined and can break when they change, so moving the classes to another file would make old models unreadable. Weights and settings don't have that problem, and `torch.load(..., weights_only=True)` can open them without running any code from the file.
 
 The other training steps and the chat steps go here as they are built.
 
@@ -96,7 +96,7 @@ With the environment active, run this from the repo folder:
 python -m pytest
 ```
 
-The tests cover the tokenizer, the batches, the model, the loss estimate, the charts and the command-line options. They run on the CPU in a few seconds.
+The tests cover the tokenizer, the batches, the model, the loss estimate, saving checkpoints, the charts and the command-line options. They run on the CPU in a few seconds.
 
 These check the style, the types and the notebooks:
 
@@ -114,6 +114,7 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | `wizard_of_oz.txt` | The first training text | Done |
 | `data.py` | The tokenizer, the training and validation split, and `get_batch` | Done |
 | `model.py` | The GPT and its settings (`GPTConfig`) | Done |
+| `checkpoints.py` | Saves a checkpoint without ever leaving a half-written file | Done |
 | `evaluate.py` | The loss estimate and its history, shared by the notebooks | Done |
 | `plots.py` | The loss curve, attention and gradient norm charts, shared by the notebooks | Done |
 | `torch-examples.ipynb` | PyTorch warm-up | Done |
