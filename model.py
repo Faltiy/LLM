@@ -1,6 +1,8 @@
 """The GPT from gpt-v1.ipynb, with its settings in a GPTConfig instead of in global variables."""
 
 from dataclasses import dataclass
+from os import PathLike
+from typing import Any
 
 import torch
 import torch.nn as nn
@@ -18,6 +20,7 @@ class GPTConfig:
     n_layer: int = 4
     dropout: float = 0.2
     pre_norm: bool = False
+    learned_positions: bool = True
     final_norm: bool = True
 
     def __post_init__(self) -> None:
@@ -26,6 +29,8 @@ class GPTConfig:
                 raise ValueError(f'{name} must be at least 1, not {getattr(self, name)}')
         if self.n_embd % self.n_head != 0:
             raise ValueError(f'n_embd ({self.n_embd}) must divide evenly by n_head ({self.n_head})')
+        if not self.learned_positions and self.n_embd % 2 != 0:
+            raise ValueError(f'n_embd ({self.n_embd}) must be even for sinusoidal positions')
 
     @property
     def head_size(self) -> int:
@@ -116,12 +121,34 @@ class Block(nn.Module):
         return x
 
 
+class SinusoidalPositions(nn.Module):
+    """Fixed sine and cosine position vectors; called like nn.Embedding, but with nothing to learn."""
+
+    encoding: torch.Tensor
+
+    def __init__(self, config: GPTConfig) -> None:
+        super().__init__()
+        position = torch.arange(config.block_size).unsqueeze(1)  # (block_size, 1)
+        divisor = 10000 ** (torch.arange(0, config.n_embd, 2) / config.n_embd)  # (n_embd / 2)
+        encoding = torch.zeros(config.block_size, config.n_embd)
+        encoding[:, 0::2] = torch.sin(position / divisor)  # even features
+        encoding[:, 1::2] = torch.cos(position / divisor)  # odd features
+        self.register_buffer('encoding', encoding, persistent=False)  # like tril, not saved
+
+    def forward(self, positions: torch.Tensor) -> torch.Tensor:
+        return self.encoding[positions]
+
+
 class GPTLanguageModel(nn.Module):
     def __init__(self, config: GPTConfig) -> None:
         super().__init__()
         self.config = config
         self.token_embedding_table = nn.Embedding(config.vocab_size, config.n_embd)
-        self.position_embedding_table = nn.Embedding(config.block_size, config.n_embd)
+        self.position_embedding_table: nn.Module
+        if config.learned_positions:
+            self.position_embedding_table = nn.Embedding(config.block_size, config.n_embd)
+        else:
+            self.position_embedding_table = SinusoidalPositions(config)
         self.blocks = nn.Sequential(*[Block(config) for _ in range(config.n_layer)])
         # Identity returns its input unchanged
         self.ln_f = nn.LayerNorm(config.n_embd) if config.final_norm else nn.Identity()
@@ -182,3 +209,17 @@ class GPTLanguageModel(nn.Module):
             next_index = torch.multinomial(probs, num_samples=1)  # (B, 1)
             index = torch.cat((index, next_index), dim=1)  # (B, T + 1)
         return index
+
+
+def load_model(
+    path: str | PathLike[str], device: torch.device | str = 'cpu'
+) -> tuple[GPTLanguageModel, dict[str, Any]]:
+    """Build the model saved in path; return it with everything the file holds.
+
+    Files from before model.py existed work too. They also hold the masks, which the model now
+    makes itself, and leave out the settings that didn't exist yet.
+    """
+    saved = torch.load(path, map_location=device, weights_only=True)
+    model = GPTLanguageModel(GPTConfig(**{'vocab_size': len(saved['chars']), **saved['config']}))
+    model.load_state_dict({k: v for k, v in saved['model'].items() if not k.endswith(('.tril', '.encoding'))})
+    return model.to(device), saved

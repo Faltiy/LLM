@@ -1,3 +1,4 @@
+import math
 from dataclasses import asdict, replace
 
 import pytest
@@ -5,7 +6,7 @@ import torch
 
 from data import get_batch
 from evaluate import estimate_loss
-from model import GPTConfig, GPTLanguageModel, Head
+from model import GPTConfig, GPTLanguageModel, Head, SinusoidalPositions, load_model
 
 CONFIG = GPTConfig(vocab_size=11, block_size=8, n_embd=12, n_head=3, n_layer=2)
 
@@ -121,3 +122,46 @@ def test_head_keeps_its_weights_only_when_asked():
     assert head.last_wei.shape == (2, 5, 5)
     assert torch.all(head.last_wei.triu(1) == 0)
     assert torch.allclose(head.last_wei.sum(-1), torch.ones(2, 5))
+
+
+def test_sinusoidal_positions_match_the_formula():
+    config = GPTConfig(vocab_size=11, block_size=8, n_embd=16, n_head=2, n_layer=1, learned_positions=False)
+    waves = SinusoidalPositions(config)
+    encoding = waves(torch.arange(8))
+    assert not list(waves.parameters())
+    for pos, i in [(0, 0), (1, 0), (5, 3), (7, 7)]:
+        angle = pos / 10000 ** (2 * i / 16)
+        assert encoding[pos, 2 * i].item() == pytest.approx(math.sin(angle), abs=1e-5)
+        assert encoding[pos, 2 * i + 1].item() == pytest.approx(math.cos(angle), abs=1e-5)
+    logits, _ = GPTLanguageModel(config)(torch.zeros((2, 8), dtype=torch.long))
+    assert logits.shape == (2, 8, 11)
+
+
+@pytest.mark.parametrize('learned_positions', [True, False])
+def test_load_model_gives_the_same_scores(tmp_path, learned_positions):
+    config = GPTConfig(5, block_size=8, n_embd=16, n_head=2, n_layer=1, learned_positions=learned_positions)
+    model = GPTLanguageModel(config).eval()
+    path = tmp_path / 'model.pt'
+    torch.save({'config': asdict(config), 'chars': list('abcde'), 'model': model.state_dict(), 'steps': 7}, path)
+
+    loaded, saved = load_model(path)
+    index = torch.tensor([[0, 3, 1]])
+    assert loaded.config == config
+    assert saved['steps'] == 7
+    assert torch.equal(loaded.eval()(index)[0], model(index)[0])
+
+
+def test_load_model_reads_files_from_before_model_py(tmp_path):
+    config = GPTConfig(5, block_size=8, n_embd=16, n_head=2, n_layer=1)
+    model = GPTLanguageModel(config).eval()
+    weights = model.state_dict()
+    for h in range(2):
+        weights[f'blocks.0.sa.heads.{h}.tril'] = torch.tril(torch.ones(8, 8))
+    settings = {k: v for k, v in asdict(config).items() if k not in ('vocab_size', 'learned_positions')}
+    path = tmp_path / 'model.pt'
+    torch.save({'config': settings, 'chars': list('abcde'), 'model': weights}, path)
+
+    loaded, _ = load_model(path)
+    index = torch.tensor([[0, 3, 1]])
+    assert loaded.config == config
+    assert torch.equal(loaded.eval()(index)[0], model(index)[0])
