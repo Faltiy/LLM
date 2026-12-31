@@ -35,7 +35,7 @@ What remains of a decoder layer is attention and a feed-forward layer. That is t
 | Linear, then softmax | Kept |
 | *(not in the original)* | Added: a final LayerNorm before the linear layer |
 
-The final LayerNorm comes from later GPTs that use [pre-norm](transformer.md#layernorm-the-norm-and-where-it-goes), where nothing else normalises the last block's output. Our first version is post-norm, so each block already ends in a LayerNorm and the extra one may not matter much. The video includes it, so we do too, and [issue #69](https://github.com/Faltiy/LLM/issues/69) will test it.
+The final LayerNorm comes from later GPTs that use [pre-norm](transformer.md#layernorm-the-norm-and-where-it-goes), where nothing else normalises the last block's output. Our first version is post-norm, so each block already ends in a LayerNorm and the extra one [made no measurable difference](runs.md#with-and-without-the-final-layernorm) when we tested it. The video includes it, so we do too.
 
 ## The GPT we will build
 

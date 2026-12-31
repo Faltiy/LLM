@@ -103,3 +103,24 @@ Most words are real, and the quotes, names and line lengths look like the book, 
 - **Pre-norm also overfitted sooner.** Its validation loss rose from 1.320 to 1.426 by step 2,000, while post-norm's only went from 1.319 to 1.341. With pre-norm it matters more to stop at the right step, or to have more text.
 
 The longer comparison is one seed, and this is one model size on one small book. It doesn't say which order is better on OpenWebText or with more layers. The notebook keeps post-norm, as in the video.
+
+## With and without the final LayerNorm
+
+The video says it will remove the final LayerNorm (`ln_f`) later and compare, but never does. [Issue #69](https://github.com/Faltiy/LLM/issues/69) does it here. The runs use the settings of run A, with `final_norm` as the only difference: `False` replaces `ln_f` with `nn.Identity()`, which returns its input unchanged. That takes away 768 of the 7,173,960 parameters. With the same seed, both models start from the same weights.
+
+**1,000 steps, three seeds**
+
+| Seed | Train, with | Train, without | Val, with | Val, without |
+| --- | --- | --- | --- | --- |
+| 1337 | 1.152 | 1.152 | 1.350 | 1.350 |
+| 1338 | 1.157 | 1.157 | 1.356 | 1.355 |
+| 1339 | 1.155 | 1.156 | 1.357 | 1.359 |
+| Average | 1.155 | 1.155 | 1.354 | 1.355 |
+
+The runs with `ln_f` are the post-norm runs from the section above. Repeating seed 1337 gave 1.151 and 1.349.
+
+**The difference:** none that we can measure. With the same seed, the validation losses are at most 0.002 apart, no more than repeating the same run can change them, and neither side is ahead for all three seeds.
+
+That fits how the model is built. With post-norm, the last block already ends in a LayerNorm, so `ln_f` normalises something that is already normalised. Before training it changes almost nothing, and both models start at the same loss (4.340 on the validation set for seed 1337).
+
+This only covers post-norm. With `pre_norm = True`, `ln_f` is the only thing that normalises the last block's output, so it could matter there; we haven't tested that. The times aren't compared, because something else was using the GPU during the runs without `ln_f`. The notebook keeps `ln_f`, as in the video.

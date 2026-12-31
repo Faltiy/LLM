@@ -61,7 +61,7 @@ x = self.ln2(x + self.ffwd(x))
 
 The course's current code normalises before each layer instead (pre-norm). Setting `pre_norm = True` in `gpt-v1.ipynb` does the same, and [notes/runs.md](runs.md#post-norm-against-pre-norm) compares the two.
 
-**LayerNorm, at the end.** `ln_f` normalises once more before the last linear layer turns the features into scores. With post-norm, the last block already ends in a LayerNorm, so this one may add little; [issue #69](https://github.com/Faltiy/LLM/issues/69) tests that.
+**LayerNorm, at the end.** `ln_f` normalises once more before the last linear layer turns the features into scores. With post-norm, the last block already ends in a LayerNorm, so this one adds little: [leaving it out](runs.md#with-and-without-the-final-layernorm) made no measurable difference. `final_norm = False` in `gpt-v1.ipynb` does that.
 
 ## In PyTorch
 
