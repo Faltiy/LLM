@@ -307,3 +307,19 @@ All 50 appear once. Code points with nothing to show are unassigned in Unicode 1
 | U+0770 | ݰ | 1 |
 | U+0771 | ݱ | 1 |
 | U+0772 | ݲ | 1 |
+
+## Generating with dropout off
+
+[Issue #77](https://github.com/Faltiy/LLM/issues/77): in the video, `chatbot.py` never calls `model.eval()`, so dropout drops a fifth of the activations while it writes, and generating also records gradients it never uses. Here `generate` has `@torch.no_grad()`, and `gpt-v1.ipynb` and `chatbot.py` call `model.eval()` before generating; the notebook calls `model.train()` again before training goes on.
+
+Measured on a model from a 300-step `training.py` run (31,858,091 parameters), on an RTX 3060 with PyTorch 2.16.0, starting from a newline:
+
+| | Result |
+| --- | --- |
+| Eval mode, seed 1337, generated twice | the same 150 characters both times |
+| Training mode (dropout on), seed 1337 | also the same both times, but different from eval mode |
+| Peak GPU memory above the model, with `no_grad` | 9.4 MiB |
+| The same without `no_grad` (`generate.__wrapped__`) | 19.3 MiB |
+
+Each figure was the same in three runs, and the same for 150 and for 500 new characters. The memory doesn't grow with the length because each new character is a whole number picked by `torch.multinomial`, which no gradient can flow through, so each step's record of the computation is thrown away when the next one starts. Dropout repeats with the seed too, so the reason to turn it off is that it writes with a thinned model, not that the text changes from run to run.
+
