@@ -1,14 +1,23 @@
 """The character-level tokenizer and the batch sampler, shared by the notebooks and scripts."""
 
+import os
 from collections.abc import Callable, Iterable
+from typing import Literal
 
 import torch
 
 
 def make_tokenizer(
     chars: Iterable[str],
+    unknown: Literal['error', 'skip'] = 'error',
 ) -> tuple[Callable[[str], list[int]], Callable[[Iterable[int] | torch.Tensor], str]]:
-    """Return encode() and decode() for a vocabulary; a character's position in chars is its id."""
+    """Return encode() and decode() for a vocabulary; a character's position in chars is its id.
+
+    unknown says what encode() does with a character that isn't in chars: 'error' raises
+    KeyError, 'skip' leaves it out.
+    """
+    if unknown not in ('error', 'skip'):
+        raise ValueError(f"unknown must be 'error' or 'skip', not {unknown!r}")
     chars = list(chars)  # chars is read twice below, and a generator can only be read once
     if len(set(chars)) != len(chars):
         raise ValueError('chars has duplicates, so some ids would never be used')
@@ -17,6 +26,8 @@ def make_tokenizer(
     int_to_string = dict(enumerate(chars))
 
     def encode(s: str) -> list[int]:
+        if unknown == 'skip':
+            return [string_to_int[c] for c in s if c in string_to_int]
         return [string_to_int[c] for c in s]
 
     def decode(ids: Iterable[int] | torch.Tensor) -> str:
@@ -25,6 +36,16 @@ def make_tokenizer(
         return ''.join([int_to_string[i] for i in ids])
 
     return encode, decode
+
+
+def load_vocab(path: str | os.PathLike[str]) -> list[str]:
+    """Read the characters that data_extract.py wrote to vocab.txt; return them sorted.
+
+    The file has one character per line, and one of those characters is the newline itself,
+    so splitting on newlines would lose it. Like the course, take the set of the whole text.
+    """
+    with open(path, encoding='utf-8', newline='') as f:
+        return sorted(set(f.read()))
 
 
 def split_data(data: torch.Tensor, train_share: float = 0.8) -> dict[str, torch.Tensor]:

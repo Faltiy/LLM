@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from data import get_batch, make_tokenizer, split_data
+from data import get_batch, load_vocab, make_tokenizer, split_data
 
 BOOK = Path(__file__).parent.parent / 'wizard_of_oz.txt'
 
@@ -109,3 +109,23 @@ def test_a_generator_repeats_batches_and_leaves_the_global_one_alone():
     )
     assert torch.equal(first, second)
     assert torch.equal(torch.get_rng_state(), before)
+
+
+def test_skip_leaves_out_characters_outside_the_vocabulary():
+    encode, decode = make_tokenizer(['a', 'b', 'c'], unknown='skip')
+    assert encode('abz☃c') == [0, 1, 2]
+    assert decode(encode('abz☃c')) == 'abc'
+
+
+def test_unknown_must_be_error_or_skip():
+    with pytest.raises(ValueError):
+        make_tokenizer(['a'], unknown='replace')  # type: ignore[arg-type]
+
+
+def test_load_vocab_keeps_the_newline(tmp_path):
+    # data_extract.py writes one character per line, and the newline is one of them
+    chars = sorted(['\n', ' ', 'a', 'é', '☃'])
+    path = tmp_path / 'vocab.txt'
+    path.write_bytes(''.join(c + '\n' for c in chars).encode('utf-8'))
+    assert load_vocab(path) == chars
+
