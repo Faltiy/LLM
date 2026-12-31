@@ -150,7 +150,7 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | `data.py` | The tokenizer, the training and validation split, `get_batch`, and reading `vocab.txt` and chunks of the big OpenWebText files | Done |
 | `model.py` | The GPT and its settings (`GPTConfig`) | Done |
 | `checkpoints.py` | Saves a checkpoint without ever leaving a half-written file | Done |
-| `evaluate.py` | The loss estimate and its history, shared by the notebooks | Done |
+| `evaluate.py` | The loss estimate, the fixed validation batches and the loss history, shared by the notebooks | Done |
 | `plots.py` | The loss curve, attention and gradient norm charts, shared by the notebooks | Done |
 | `torch-examples.ipynb` | PyTorch warm-up | Done |
 | `bigram.ipynb` | Tokenizer and bigram model | Done |
