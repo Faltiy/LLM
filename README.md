@@ -78,9 +78,11 @@ If the download stops, run the `curl` line again: `-C -` carries on from where i
 
 ### Saved model
 
-Running `gpt-v1.ipynb` trains the GPT and saves it to `model-01.pt` in the repo folder (about 29 MB with the notebook's settings). Git ignores the file, and each run overwrites it.
+Running `gpt-v1.ipynb` trains the GPT and saves it to `model-01.pt` in the repo folder (about 29 MB with the notebook's settings). Git ignores the file.
 
-The file holds the weights (`state_dict`), the model's settings and the vocabulary, written with `torch.save`. The course pickles the whole model object instead. That only loads where the same classes are defined and can break when they change, so moving the classes to another file would make old models unreadable. Weights and settings don't have that problem, and `torch.load(..., weights_only=True)` can open them without running any code from the file.
+The next run loads `model-01.pt` if it is there, trains it for another `max_iters` steps and overwrites it, so you can train in several sessions. To start from scratch, rename or delete the file. You also need to do that after changing a setting such as `n_embd` or `final_norm`: the notebook stops with an error if the file's settings don't match.
+
+The file holds the weights (`state_dict`), the model's settings, the vocabulary and the number of steps trained, written with `torch.save`. The course pickles the whole model object instead. That only loads where the same classes are defined and can break when they change, so moving the classes to another file would make old models unreadable. Weights and settings don't have that problem, and `torch.load(..., weights_only=True)` can open them without running any code from the file.
 
 The other training steps and the chat steps go here as they are built.
 
