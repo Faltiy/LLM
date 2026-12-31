@@ -1,7 +1,8 @@
 import matplotlib.pyplot as plt
 import pytest
+import torch
 
-from plots import plot_losses
+from plots import plot_attention, plot_grad_norms, plot_losses
 
 HISTORY = {'step': [0, 500, 1000], 'train': [4.7, 2.6, 2.4], 'val': [4.8, 2.7, 2.5]}
 
@@ -52,3 +53,35 @@ def test_plot_rejects_bad_history_without_leaving_a_figure_open(history):
     with pytest.raises(ValueError):
         plot_losses(history)
     assert not plt.get_fignums()
+
+
+def test_attention_heatmaps_show_each_heads_weights():
+    even = torch.tril(torch.ones(3, 3)) / torch.tensor([[1.0], [2.0], [3.0]])
+    weights = {'Even': even, 'Itself': torch.eye(3), 'First': torch.tensor([[1.0, 0, 0]] * 3)}
+    fig = plot_attention(weights, 'a \n')
+    axes = {ax.get_title(): ax for ax in fig.axes if ax.get_title()}
+
+    assert set(axes) == set(weights)
+    for title, ax in axes.items():
+        assert torch.equal(torch.tensor(ax.images[0].get_array()), weights[title])
+        assert [t.get_text() for t in ax.get_xticklabels()] == ['a', '␣', '↵']
+        assert [t.get_text() for t in ax.get_yticklabels()] == ['a', '␣', '↵']
+        assert ax.images[0].get_clim() == (0, 1)  # one scale, so the heads can be compared
+    plt.close(fig)
+
+
+def test_attention_heatmaps_reject_the_wrong_number_of_characters():
+    with pytest.raises(ValueError):
+        plot_attention({'Head': torch.eye(3)}, 'ab')
+    assert not plt.get_fignums()  # no empty figure left open
+
+
+def test_grad_norm_plot_shows_every_step_and_the_limit():
+    ax = plot_grad_norms([2.5, 0.8, 0.4], 1.0)
+    norms, limit = ax.get_lines()
+
+    assert list(norms.get_xdata()) == [0, 1, 2]
+    assert list(norms.get_ydata()) == [2.5, 0.8, 0.4]
+    assert set(limit.get_ydata()) == {1.0}
+    assert ax.get_legend() is not None
+    plt.close(ax.figure)

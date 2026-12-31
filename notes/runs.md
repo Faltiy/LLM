@@ -34,6 +34,7 @@ Losses are averages over 100 batches (`estimate_loss`), measured at the last ste
 - Every run keeps one learning rate from start to finish, with no warm-up. That includes the post-norm and pre-norm comparison below, and post-norm is [the one that needs warm-up more](transformer.md).
 - The commit each run used wasn't written down. New runs should list it.
 - Run A's settings appear more than once in this file with slightly different losses. That is the variation between repeats described above, not a change in the settings.
+- `gpt-v1.ipynb` now keeps its small checks away from the training run's random numbers. That changed the starting weights for seed 1337, so new runs won't repeat the numbers in this file exactly.
 
 ### Loss as a probability
 
@@ -131,3 +132,34 @@ The runs with `ln_f` are the post-norm runs from the section above. Repeating se
 That fits how the model is built. With post-norm, the last block already ends in a LayerNorm, so `ln_f` normalises something that is already normalised. Before training it changes almost nothing, and both models start at the same loss (4.340 on the validation set for seed 1337).
 
 This only covers post-norm. With `pre_norm = True`, `ln_f` is the only thing that normalises the last block's output, so it could matter there; we haven't tested that. The times aren't compared, because something else was using the GPU during the runs without `ln_f`. The notebook keeps `ln_f`, as in the video.
+
+## Gradient clipping
+
+[Issue #92](https://github.com/Faltiy/LLM/issues/92) limits the gradient norm to 1.0 on every step (`max_grad_norm`), to stop one bad batch from blowing the weights up. This run uses the settings of run A, with seed 1337 and 1,000 steps. The norms are from before clipping.
+
+![The gradient norm over 1,000 steps. It starts at 3.95, falls below 1 within 10 steps and spikes to 3.56 around step 100. After that it stays close to 1, and the peaks above the limit get smaller and rarer.](images/gradient-norm.svg)
+
+**How often clipping kicked in:** on 222 of the 1,000 steps (22%).
+
+| Steps | Clipped | Median norm | Largest norm |
+| --- | --- | --- | --- |
+| 0 to 99 | 22 | 0.64 | 3.95 |
+| 100 to 199 | 37 | 0.90 | 3.56 |
+| 200 to 299 | 53 | 1.01 | 1.64 |
+| 300 to 399 | 16 | 0.89 | 1.22 |
+| 400 to 499 | 26 | 0.92 | 1.24 |
+| 500 to 599 | 28 | 0.93 | 1.34 |
+| 600 to 699 | 21 | 0.88 | 1.51 |
+| 700 to 799 | 8 | 0.87 | 1.06 |
+| 800 to 899 | 4 | 0.88 | 1.02 |
+| 900 to 999 | 7 | 0.86 | 1.22 |
+
+- **Most clips were small.** Half of the clipped steps had a norm of 1.10 or less, so they were scaled down by less than 10%. Only 7 steps were above 2: the first three, and two short spikes at steps 66 to 67 and 102 to 103.
+- **The limit is close to the usual norm here.** The median over the whole run was 0.89, so ordinary steps go over 1.0 too, not only bad batches.
+
+| Seed 1337, 1,000 steps | Train loss | Val loss |
+| --- | --- | --- |
+| Without clipping (from the sections above) | 1.152 | 1.350 |
+| With clipping | 1.136 | 1.346 |
+
+**Did it help?** This run can't tell. The validation loss is 0.004 lower, but it is one seed, and the runs without clipping never blew up, so there was nothing for clipping to rescue. The notebook keeps it on as a safety net for longer runs and other data.

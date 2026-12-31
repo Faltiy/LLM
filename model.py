@@ -46,6 +46,8 @@ class Head(nn.Module):
         mask = torch.ones(config.block_size, config.block_size, dtype=torch.bool).tril()
         self.register_buffer('tril', mask, persistent=False)
         self.dropout = nn.Dropout(config.dropout)
+        self.keep_wei = False  # True makes forward save its weights in last_wei, for the heatmaps
+        self.last_wei: torch.Tensor | None = None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         T = x.shape[1]
@@ -55,6 +57,8 @@ class Head(nn.Module):
         wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5  # (B, T, T)
         wei = wei.masked_fill(~self.tril[:T, :T], float('-inf'))
         wei = F.softmax(wei, dim=-1)
+        if self.keep_wei:
+            self.last_wei = wei.detach()
         wei = self.dropout(wei)
 
         v = self.value(x)  # (B, T, head_size)

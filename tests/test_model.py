@@ -5,7 +5,7 @@ import torch
 
 from data import get_batch
 from evaluate import estimate_loss
-from model import GPTConfig, GPTLanguageModel
+from model import GPTConfig, GPTLanguageModel, Head
 
 CONFIG = GPTConfig(vocab_size=11, block_size=8, n_embd=12, n_head=3, n_layer=2)
 
@@ -108,3 +108,16 @@ def test_estimate_loss_restores_the_mode_even_after_an_error(training):
     with pytest.raises(ValueError):
         estimate_loss(model, splits, 9, 4, 2)  # too long for the model
     assert model.training is training
+
+
+def test_head_keeps_its_weights_only_when_asked():
+    head = Head(GPTConfig(vocab_size=11, block_size=8, n_embd=16, n_head=2, n_layer=1)).eval()
+    x = torch.randn(2, 5, 16)
+    head(x)
+    assert head.last_wei is None
+
+    head.keep_wei = True
+    head(x)
+    assert head.last_wei.shape == (2, 5, 5)
+    assert torch.all(head.last_wei.triu(1) == 0)
+    assert torch.allclose(head.last_wei.sum(-1), torch.ones(2, 5))

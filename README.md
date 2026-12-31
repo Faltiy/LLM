@@ -94,7 +94,7 @@ With the environment active, run this from the repo folder:
 python -m pytest
 ```
 
-The tests cover the tokenizer, the batches, the model, the loss estimate, the loss plot and the command-line options. They run on the CPU in a few seconds.
+The tests cover the tokenizer, the batches, the model, the loss estimate, the charts and the command-line options. They run on the CPU in a few seconds.
 
 These check the style, the types and the notebooks:
 
@@ -113,7 +113,7 @@ GitHub Actions runs all of these for every pull request and every push to `main`
 | `data.py` | The tokenizer, the training and validation split, and `get_batch` | Done |
 | `model.py` | The GPT and its settings (`GPTConfig`) | Done |
 | `evaluate.py` | The loss estimate and its history, shared by the notebooks | Done |
-| `plots.py` | The loss curve chart, shared by the notebooks | Done |
+| `plots.py` | The loss curve, attention and gradient norm charts, shared by the notebooks | Done |
 | `torch-examples.ipynb` | PyTorch warm-up | Done |
 | `bigram.ipynb` | Tokenizer and bigram model | Done |
 | `gpt-v1.ipynb` | Checks and trains the GPT | Done |
