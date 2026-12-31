@@ -6,9 +6,9 @@ Before doing anything else in this repo, read the standing rules in [issue #98](
 gh issue view 98 -R Faltiy/LLM
 ```
 
-Read it again before you start an issue and before you push. In short:
+Read it again before you start a batch and before you push. In short:
 
-- Have at most 3 issues in progress at once.
+- Work in batches: claim as many issues as you will do this session, give each its own commit, and push them all together.
 - Test the work before pushing it.
 - Never close issue #98.
 
